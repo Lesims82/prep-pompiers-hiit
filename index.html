@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#e63946" />
+  <meta name="description" content="Application PWA hors ligne de préparation physique Sapeurs-Pompiers & HIIT multi-niveaux : Luc Léger, tractions, gainage, parcours et séances HIIT." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Prépa Pompiers &amp; HIIT — Multi-Niveaux</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- En-tête fixe -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-badge" aria-hidden="true">🔥</span>
+        <div>
+          <h1 class="brand-title">Prépa SP &amp; HIIT</h1>
+          <span class="brand-sub" id="offlineBadge">Prêt hors ligne</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnProfileQuick" class="chip-btn" type="button" title="Changer ou gérer les profils">
+          <span class="dot-status"></span>
+          <span id="headerProfileName">Profil</span>
+        </button>
+        <button id="btnAudioToggle" class="icon-btn" type="button" aria-label="Activer ou couper le son" title="Son &amp; bips">🔊</button>
+        <button id="btnVoiceToggle" class="icon-btn" type="button" aria-label="Activer ou couper la voix" title="Annonces vocales">🗣️</button>
+        <button id="btnThemeToggle" class="icon-btn" type="button" aria-label="Changer de thème" title="Mode sombre / clair">🌙</button>
+      </div>
+    </header>
+
+    <!-- Contenu principal -->
+    <main class="main-content" id="mainContent">
+
+      <!-- ======================== VUE 1 : TABLEAU DE BORD & PLAN ======================== -->
+      <section class="view active" id="view-dashboard" data-view="dashboard">
+        <div class="hero-card" id="dashboardHero">
+          <div class="hero-top">
+            <div>
+              <span class="badge badge-red" id="dashStatusBadge">SPP</span>
+              <span class="badge badge-amber" id="dashLevelBadge">Intermédiaire</span>
+            </div>
+            <div class="countdown-pill" id="dashCountdown" hidden>J-90</div>
+          </div>
+          <h2 class="hero-title" id="dashGreeting">Bonjour !</h2>
+          <p class="hero-desc" id="dashAdvice"></p>
+        </div>
+
+        <!-- 4 KPI épreuves -->
+        <div class="kpi-grid" id="dashKpiGrid">
+          <article class="kpi-card" data-jump="luc-leger">
+            <div class="kpi-head">
+              <span class="kpi-label">Luc Léger</span>
+              <span class="kpi-icon">🏃</span>
+            </div>
+            <div class="kpi-value" id="kpiLucVal">--</div>
+            <div class="kpi-meta" id="kpiLucMeta">Objectif : --</div>
+            <div class="progress-track"><div class="progress-fill" id="kpiLucBar"></div></div>
+          </article>
+
+          <article class="kpi-card" data-jump="epreuves" data-sub="tractions">
+            <div class="kpi-head">
+              <span class="kpi-label">Tractions (RM)</span>
+              <span class="kpi-icon">💪</span>
+            </div>
+            <div class="kpi-value" id="kpiTracVal">--</div>
+            <div class="kpi-meta" id="kpiTracMeta">Objectif : --</div>
+            <div class="progress-track"><div class="progress-fill fill-amber" id="kpiTracBar"></div></div>
+          </article>
+
+          <article class="kpi-card" data-jump="epreuves" data-sub="gainage">
+            <div class="kpi-head">
+              <span class="kpi-label">Gainage Max</span>
+              <span class="kpi-icon">🛡️</span>
+            </div>
+            <div class="kpi-value" id="kpiGainVal">--</div>
+            <div class="kpi-meta" id="kpiGainMeta">Objectif : --</div>
+            <div class="progress-track"><div class="progress-fill fill-emerald" id="kpiGainBar"></div></div>
+          </article>
+
+          <article class="kpi-card" data-jump="epreuves" data-sub="parcours">
+            <div class="kpi-head">
+              <span class="kpi-label">Parcours Net</span>
+              <span class="kpi-icon">⏱️</span>
+            </div>
+            <div class="kpi-value" id="kpiParcVal">--</div>
+            <div class="kpi-meta" id="kpiParcMeta">Objectif : --</div>
+            <div class="progress-track"><div class="progress-fill fill-cyan" id="kpiParcBar"></div></div>
+          </article>
+        </div>
+
+        <!-- Plan hebdomadaire automatique -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Plan hebdomadaire équilibré</h3>
+              <p class="muted" id="planWeekSubtitle">Semaine en cours — calibré selon votre niveau</p>
+            </div>
+            <button class="btn btn-sm btn-ghost" id="btnResetWeek" type="button">Nouvelle semaine</button>
+          </div>
+          <div class="week-progress-row">
+            <span id="weekDoneText">0 / 7 séances validées</span>
+            <span id="weekRpeAvg" class="muted">RPE moyen : --</span>
+          </div>
+          <div class="plan-list" id="weeklyPlanList"></div>
+        </div>
+
+        <!-- Graphiques d'évolution (SVG natifs hors ligne) -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Graphiques d'évolution par épreuve</h3>
+              <p class="muted">Suivi local 100 % hors ligne (ligne pointillée = objectif cible)</p>
+            </div>
+          </div>
+          <div class="charts-grid">
+            <div class="chart-box">
+              <div class="chart-title"><span>🏃 Luc Léger (Palier)</span><strong id="chartLucBest">--</strong></div>
+              <div class="chart-svg-wrap" id="chartLuc"></div>
+            </div>
+            <div class="chart-box">
+              <div class="chart-title"><span>💪 Tractions (Max / séance)</span><strong id="chartTracBest">--</strong></div>
+              <div class="chart-svg-wrap" id="chartTrac"></div>
+            </div>
+            <div class="chart-box">
+              <div class="chart-title"><span>🛡️ Gainage (Secondes)</span><strong id="chartGainBest">--</strong></div>
+              <div class="chart-svg-wrap" id="chartGain"></div>
+            </div>
+            <div class="chart-box">
+              <div class="chart-title"><span>⏱️ Parcours (Temps net)</span><strong id="chartParcBest">--</strong></div>
+              <div class="chart-svg-wrap" id="chartParc"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Historique récent -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Dernières performances enregistrées</h3>
+            <select id="historyFilter" class="select-sm" aria-label="Filtrer l'historique">
+              <option value="all">Toutes les épreuves</option>
+              <option value="luc_leger">Luc Léger</option>
+              <option value="tractions">Tractions</option>
+              <option value="gainage">Gainage</option>
+              <option value="parcours">Parcours</option>
+              <option value="hiit">Séances HIIT</option>
+            </select>
+          </div>
+          <div id="recentHistoryList" class="history-list"></div>
+        </div>
+      </section>
+
+      <!-- ======================== VUE 2 : LUC LÉGER ======================== -->
+      <section class="view" id="view-luc-leger" data-view="luc-leger">
+        <div class="card luc-stage-card">
+          <div class="luc-mode-row">
+            <button class="pill-tab active" data-luc-mode="officiel" type="button">Test officiel</button>
+            <button class="pill-tab" data-luc-mode="decouverte" type="button">Découverte / Ciblé</button>
+          </div>
+
+          <div id="lucDiscoveryControls" class="luc-config-grid" hidden>
+            <label class="field">
+              <span>Palier de départ</span>
+              <select id="lucStartStage"></select>
+            </label>
+            <label class="field">
+              <span>Allure</span>
+              <select id="lucPaceMode">
+                <option value="progressif">Progressif (+0,5 km/h / min)</option>
+                <option value="fixe">Palier fixe (répétitions VMA)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Arrêt auto au palier</span>
+              <select id="lucAutoStopStage">
+                <option value="none">Manuel (jusqu'à arrêt)</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- Affichage Géant Terrain -->
+          <div class="giant-display" id="lucGiantBox">
+            <div class="giant-top-meta">
+              <span class="direction-badge" id="lucDirectionBadge">PRÊT — 20 M</span>
+              <span class="shuttle-counter" id="lucShuttleMeta">Navette 0 / 7</span>
+            </div>
+
+            <div class="giant-stage-row">
+              <div class="giant-stat">
+                <span class="giant-label">PALIER</span>
+                <span class="giant-number" id="lucStageDisplay">0</span>
+              </div>
+              <div class="giant-divider"></div>
+              <div class="giant-stat">
+                <span class="giant-label">VITESSE</span>
+                <span class="giant-number accent-amber" id="lucSpeedDisplay">8.0</span>
+                <span class="giant-unit">km/h</span>
+              </div>
+            </div>
+
+            <div class="beep-countdown-box">
+              <div class="beep-countdown-head">
+                <span>Prochain bip</span>
+                <strong class="beep-sec" id="lucNextBeepSec">9.0 s</strong>
+              </div>
+              <div class="progress-track lg">
+                <div class="progress-fill" id="lucBeepProgress"></div>
+              </div>
+              <div class="luc-sub-timers">
+                <span>Chrono total : <strong id="lucTotalClock">00:00</strong></span>
+                <span>Palier exact : <strong id="lucExactLabel">0P00</strong></span>
+                <span>VMA piste est. : <strong id="lucVmaLive">9.0 km/h</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Gros boutons tactiles -->
+          <div class="touch-actions-row">
+            <button id="btnLucStart" class="btn btn-primary btn-xl" type="button">▶ Démarrer</button>
+            <button id="btnLucPause" class="btn btn-secondary btn-xl" type="button" hidden>⏸ Pause</button>
+            <button id="btnLucStopSave" class="btn btn-success btn-xl" type="button" disabled>✓ Stop &amp; Enregistrer</button>
+            <button id="btnLucReset" class="btn btn-ghost btn-lg" type="button">↺ Réinitialiser</button>
+          </div>
+
+          <div id="lucResultBanner" class="result-banner" hidden></div>
+        </div>
+
+        <!-- Saisie manuelle rapide -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Saisie rapide d'un résultat Luc Léger</h3>
+            <span class="muted">Enregistrement terrain</span>
+          </div>
+          <form id="formLucManual" class="inline-form">
+            <label class="field">
+              <span>Palier atteint</span>
+              <input type="number" id="lucManualStage" min="0" max="20" step="1" value="8" required />
+            </label>
+            <label class="field">
+              <span>Secondes dans le palier</span>
+              <select id="lucManualSec">
+                <option value="0">00 s (palier pile)</option>
+                <option value="15">15 s</option>
+                <option value="30">30 s</option>
+                <option value="45">45 s</option>
+              </select>
+            </label>
+            <button class="btn btn-primary" type="submit">Enregistrer</button>
+          </form>
+        </div>
+
+        <!-- Protocole & Barème officiel SPP -->
+        <div class="card">
+          <details>
+            <summary class="details-summary">📋 Protocole officiel &amp; Barème SPP (Homme / Femme)</summary>
+            <div class="details-body">
+              <ul class="bullet-list" id="lucRulesList"></ul>
+              <p class="callout-info" id="lucVmaNote"></p>
+              <div class="table-wrap">
+                <table class="data-table" id="lucBaremeTable">
+                  <thead>
+                    <tr><th>Note /20</th><th>Homme (SPP)</th><th>Femme (SPP)</th><th>Statut</th></tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- ======================== VUE 3 : ÉPREUVES COMPLÉMENTAIRES ======================== -->
+      <section class="view" id="view-epreuves" data-view="epreuves">
+        <div class="subnav-bar" role="tablist">
+          <button class="subnav-btn active" data-epreuve-tab="tractions" type="button">💪 Tractions</button>
+          <button class="subnav-btn" data-epreuve-tab="gainage" type="button">🛡️ Gainage</button>
+          <button class="subnav-btn" data-epreuve-tab="parcours" type="button">🏃‍♂️ Parcours</button>
+        </div>
+
+        <!-- ---- SOUS-MODULE A : TRACTIONS ---- -->
+        <div class="epreuve-panel active" id="panel-tractions">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Tractions &amp; Tirages adaptés</h3>
+                <p class="muted" id="tracStatsSummary">RM : -- | Volume 7 j : 0</p>
+              </div>
+              <span class="badge badge-amber" id="tracLevelTag">Niveau</span>
+            </div>
+
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Variante selon votre niveau</span>
+                <select id="tracVariantSelect"></select>
+              </label>
+              <label class="field" id="tracWeightField" hidden>
+                <span>Lest additionnel (kg)</span>
+                <input type="number" id="tracWeightKg" min="0" max="50" step="1" value="10" />
+              </label>
+              <label class="field">
+                <span>Repos entre séries</span>
+                <select id="tracRestDuration">
+                  <option value="60">1 min 00</option>
+                  <option value="90" selected>1 min 30</option>
+                  <option value="120">2 min 00</option>
+                  <option value="180">3 min 00</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="callout-tip" id="tracVariantCue"></div>
+
+            <!-- Compteur géant tactile -->
+            <div class="rep-counter-box">
+              <span class="giant-label" id="tracCounterLabel">SÉRIE EN COURS (REPS)</span>
+              <div class="rep-counter-row">
+                <button id="btnTracMinus" class="btn btn-secondary btn-circle" type="button" aria-label="Retirer 1">−1</button>
+                <div class="rep-big-number" id="tracCurrentReps">0</div>
+                <button id="btnTracPlus" class="btn btn-primary btn-circle-xl" type="button" aria-label="Ajouter 1">+1</button>
+              </div>
+
+              <div class="touch-actions-row">
+                <button id="btnTracFinishSet" class="btn btn-success btn-xl" type="button">✓ Série terminée (+ Repos)</button>
+                <button id="btnTracSaveSession" class="btn btn-amber btn-lg" type="button" disabled>💾 Clôturer &amp; Sauver</button>
+              </div>
+            </div>
+
+            <!-- Minuteur de repos intégré -->
+            <div class="rest-timer-banner" id="tracRestBanner" hidden>
+              <div>
+                <span class="giant-label">RÉCUPÉRATION EN COURS</span>
+                <div class="rest-clock" id="tracRestClock">01:30</div>
+              </div>
+              <div class="rest-btns">
+                <button class="btn btn-sm btn-secondary" id="btnTracRestAdd" type="button">+15 s</button>
+                <button class="btn btn-sm btn-ghost" id="btnTracRestSkip" type="button">Passer</button>
+              </div>
+            </div>
+
+            <!-- Séries de la séance en cours -->
+            <div class="sets-strip" id="tracSetsList"></div>
+          </div>
+
+          <div class="card">
+            <details>
+              <summary class="details-summary">📈 Méthodes de progression (GTG, Pyramide, EMOM)</summary>
+              <div class="details-body" id="tracMethodsList"></div>
+            </details>
+          </div>
+        </div>
+
+        <!-- ---- SOUS-MODULE B : GAINAGE ---- -->
+        <div class="epreuve-panel" id="panel-gainage">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Gainage &amp; Chaise (Killy)</h3>
+                <p class="muted" id="gainStatsSummary">Record : --</p>
+              </div>
+              <span class="badge badge-emerald" id="gainTargetTag">Cible : --</span>
+            </div>
+
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Variante / Test</span>
+                <select id="gainVariantSelect"></select>
+              </label>
+              <label class="field">
+                <span>Signal sonore tous les</span>
+                <select id="gainBeepInterval">
+                  <option value="15">15 secondes</option>
+                  <option value="30" selected>30 secondes</option>
+                  <option value="60">1 minute</option>
+                  <option value="0">Aucun bip intermédiaire</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="callout-tip" id="gainVariantCue"></div>
+
+            <!-- Chronomètre géant Gainage -->
+            <div class="giant-display">
+              <span class="giant-label">CHRONO GAINAGE</span>
+              <div class="giant-clock" id="gainClockDisplay">00:00.0</div>
+              <div class="progress-track lg">
+                <div class="progress-fill fill-emerald" id="gainProgressBar"></div>
+              </div>
+              <p class="muted" id="gainMilestoneInfo">Prochain bip palier : 00:30</p>
+            </div>
+
+            <div class="touch-actions-row">
+              <button id="btnGainStart" class="btn btn-primary btn-xl" type="button">▶ Démarrer</button>
+              <button id="btnGainStop" class="btn btn-success btn-xl" type="button" disabled>⏹ Stop &amp; Valider</button>
+              <button id="btnGainReset" class="btn btn-ghost btn-lg" type="button">↺ Reset</button>
+            </div>
+
+            <!-- Auto-évaluation posture -->
+            <div class="posture-box" id="gainPostureBox">
+              <h4>Auto-évaluation posture (Reiss &amp; Prévost)</h4>
+              <div id="gainPostureChecks" class="check-list"></div>
+              <button id="btnGainConfirmSave" class="btn btn-primary btn-lg" type="button" hidden>💾 Enregistrer ce gainage</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ---- SOUS-MODULE C : PARCOURS D'HABILETÉ / ROBUSTESSE ---- -->
+        <div class="epreuve-panel" id="panel-parcours">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Parcours d'Habileté &amp; Robustesse</h3>
+                <p class="muted" id="parcStatsSummary">Meilleur temps net : --</p>
+              </div>
+            </div>
+
+            <label class="field">
+              <span>Modèle de parcours</span>
+              <select id="parcPresetSelect"></select>
+            </label>
+            <p class="callout-info" id="parcPresetDesc"></p>
+
+            <!-- Chronomètre géant Parcours -->
+            <div class="giant-display">
+              <div class="giant-top-meta">
+                <span class="badge badge-cyan" id="parcCurrentStepBadge">Atelier 1</span>
+                <span class="muted" id="parcPenaltyBadge">Pénalités : +0 s</span>
+              </div>
+              <div class="giant-clock" id="parcClockDisplay">00:00.0</div>
+              <div class="parc-net-line">
+                Temps net estimé : <strong id="parcNetDisplay">00:00.0</strong>
+              </div>
+            </div>
+
+            <!-- Boutons géants terrain -->
+            <div class="touch-actions-row">
+              <button id="btnParcStart" class="btn btn-primary btn-xl" type="button">▶ Départ</button>
+              <button id="btnParcLap" class="btn btn-amber btn-xl" type="button" disabled>🏁 Tour / Checkpoint</button>
+              <button id="btnParcFinish" class="btn btn-success btn-xl" type="button" disabled>⏹ Fin &amp; Enregistrer</button>
+              <button id="btnParcReset" class="btn btn-ghost btn-lg" type="button">↺ Reset</button>
+            </div>
+
+            <!-- Pénalités rapides -->
+            <div class="penalties-panel">
+              <div class="penalties-head">
+                <strong>Pénalités de temps rapides</strong>
+                <button id="btnParcUndoPenalty" class="btn btn-sm btn-ghost" type="button" disabled>Annuler dernière</button>
+              </div>
+              <div class="penalty-chips" id="parcPenaltyButtons"></div>
+            </div>
+
+            <!-- Score SPP optionnel -->
+            <div id="parcSppScoreRow" class="spp-score-row" hidden>
+              <label class="field">
+                <span>Longueurs 18 m validées (Étape 6 SPP — 0 à 15 pts)</span>
+                <input type="number" id="parcSppLaps6" min="0" max="15" value="10" />
+              </label>
+            </div>
+
+            <!-- Splits / Checkpoints enregistrés -->
+            <div class="splits-box">
+              <h4>Ateliers &amp; Temps intermédiaires (Checkpoints)</h4>
+              <div id="parcAteliersList" class="ateliers-list"></div>
+              <form id="formAddAtelier" class="inline-form compact">
+                <input type="text" id="inputNewAtelier" placeholder="Ajouter un atelier personnalisé (ex : Échelle, Portage...)" />
+                <button class="btn btn-secondary btn-sm" type="submit">+ Ajouter</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================== VUE 4 : GÉNÉRATEUR & TIMER HIIT ======================== -->
+      <section class="view" id="view-hiit" data-view="hiit">
+        <!-- Timer HIIT actif -->
+        <div class="card hiit-timer-card" id="hiitTimerCard" hidden>
+          <div class="hiit-timer-top">
+            <div>
+              <span class="badge" id="hiitPhaseBadge">PRÉPARATION</span>
+              <h3 id="hiitActiveTitle">Séance HIIT</h3>
+            </div>
+            <span class="round-pill" id="hiitRoundIndicator">Tour 1 / 4</span>
+          </div>
+
+          <div class="giant-display hiit-giant" id="hiitGiantBox">
+            <div class="giant-clock" id="hiitClock">00:30</div>
+            <div class="progress-track lg">
+              <div class="progress-fill" id="hiitProgressBar"></div>
+            </div>
+            <h2 class="hiit-ex-title" id="hiitCurrentExName">Air Squats</h2>
+            <p class="hiit-ex-cue" id="hiitCurrentExCue"></p>
+
+            <!-- Variantes à la volée pendant l'effort -->
+            <div class="variant-switcher" id="hiitLiveVariants">
+              <button type="button" class="var-btn" data-var="facile">− Plus facile</button>
+              <button type="button" class="var-btn active" data-var="standard">Standard</button>
+              <button type="button" class="var-btn" data-var="difficile">+ Plus difficile</button>
+            </div>
+
+            <div class="next-up-banner" id="hiitNextUp">Suivant : --</div>
+          </div>
+
+          <div class="touch-actions-row">
+            <button id="btnHiitPlayPause" class="btn btn-primary btn-xl" type="button">⏸ Pause</button>
+            <button id="btnHiitSkip" class="btn btn-amber btn-xl" type="button">⏭ Passer</button>
+            <button id="btnHiitStop" class="btn btn-ghost btn-lg" type="button">⏹ Quitter</button>
+          </div>
+        </div>
+
+        <!-- Filtres & Générateur intelligent -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Générateur de séance HIIT</h3>
+              <p class="muted">Multi-niveaux avec variantes faciles/sans impact à la volée</p>
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <label class="field">
+              <span>Niveau</span>
+              <select id="hiitFilterLevel">
+                <option value="all">Tous niveaux</option>
+                <option value="debutant">Débutant / Reprise</option>
+                <option value="intermediaire">Intermédiaire</option>
+                <option value="confirme">Confirmé</option>
+                <option value="expert">Expert / Compétition</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Durée cible</span>
+              <select id="hiitFilterDuration">
+                <option value="10">10 minutes</option>
+                <option value="15">15 minutes</option>
+                <option value="20" selected>20 minutes</option>
+                <option value="30">30 minutes</option>
+                <option value="45">45 minutes</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Format HIIT</span>
+              <select id="hiitFilterFormat"></select>
+            </label>
+            <label class="field">
+              <span>Matériel disponible</span>
+              <select id="hiitFilterEquip">
+                <option value="poids_corps">Poids du corps uniquement</option>
+                <option value="barre">Poids du corps + Barre traction</option>
+                <option value="caserne">Matériel caserne (sac, haltères, rameur)</option>
+                <option value="all" selected>Tout le matériel</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Objectif</span>
+              <select id="hiitFilterGoal">
+                <option value="all">Complet / Polyvalent</option>
+                <option value="remise_en_forme">Remise en forme</option>
+                <option value="cardio">Cardio / VMA</option>
+                <option value="explosivite">Explosivité</option>
+                <option value="renforcement_haut">Renforcement haut du corps</option>
+                <option value="gainage">Sangle abdominale / Gainage</option>
+              </select>
+            </label>
+            <label class="toggle-field">
+              <input type="checkbox" id="hiitNoJumpOnly" />
+              <span>Sans sauts / Faible impact</span>
+            </label>
+          </div>
+
+          <div class="touch-actions-row">
+            <button id="btnGenerateHiit" class="btn btn-primary btn-lg" type="button">⚡ Générer une séance sur mesure</button>
+            <button id="btnToggleCustomBuilder" class="btn btn-secondary btn-lg" type="button">✏️ Créer ma séance perso</button>
+          </div>
+        </div>
+
+        <!-- Aperçu séance générée -->
+        <div class="card" id="hiitPreviewCard" hidden>
+          <div class="card-header">
+            <div>
+              <h3 id="hiitPreviewTitle">Séance générée</h3>
+              <p class="muted" id="hiitPreviewMeta"></p>
+            </div>
+            <div class="row-gap">
+              <button id="btnSaveGeneratedHiit" class="btn btn-sm btn-secondary" type="button">💾 Sauver</button>
+              <button id="btnLaunchGeneratedHiit" class="btn btn-sm btn-primary" type="button">▶ Lancer Timer</button>
+            </div>
+          </div>
+          <div id="hiitPreviewExercises" class="hiit-ex-list"></div>
+        </div>
+
+        <!-- Créateur de séance personnalisée -->
+        <div class="card" id="hiitCustomBuilderCard" hidden>
+          <div class="card-header">
+            <h3>Créer &amp; sauvegarder une séance personnalisée</h3>
+            <button id="btnCloseCustomBuilder" class="btn btn-sm btn-ghost" type="button">✕</button>
+          </div>
+          <form id="formCustomHiit" class="stack-form">
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Nom de la séance</span>
+                <input type="text" id="customHiitName" placeholder="Ex : Circuit Garde Caserne" required />
+              </label>
+              <label class="field">
+                <span>Nombre de tours</span>
+                <input type="number" id="customHiitRounds" min="1" max="15" value="4" required />
+              </label>
+              <label class="field">
+                <span>Effort (secondes)</span>
+                <input type="number" id="customHiitWork" min="10" max="180" step="5" value="40" required />
+              </label>
+              <label class="field">
+                <span>Repos (secondes)</span>
+                <input type="number" id="customHiitRest" min="0" max="180" step="5" value="20" required />
+              </label>
+            </div>
+            <div class="field">
+              <span>Sélectionnez vos exercices (dans l'ordre souhaité)</span>
+              <div id="customExercisePicker" class="picker-grid"></div>
+            </div>
+            <button class="btn btn-primary btn-lg" type="submit">💾 Enregistrer la séance personnalisée</button>
+          </form>
+        </div>
+
+        <!-- Catalogue séances prédéfinies & personnalisées -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Séances prêtes à l'emploi &amp; mes séances</h3>
+            <span class="muted" id="hiitCatalogCount"></span>
+          </div>
+          <div id="hiitCatalogGrid" class="wod-grid"></div>
+        </div>
+
+        <!-- Équivalences cardio -->
+        <div class="card">
+          <details>
+            <summary class="details-summary">🔄 Équivalences Cardio (Course / Rameur / Vélo / Sans matériel)</summary>
+            <div class="details-body">
+              <div class="table-wrap">
+                <table class="data-table" id="cardioEquivTable">
+                  <thead>
+                    <tr><th>Course</th><th>Rameur / SkiErg</th><th>Vélo / Air Bike</th><th>Sans matériel</th></tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- ======================== VUE 5 : GUIDES & PRÉVENTION ======================== -->
+      <section class="view" id="view-guides" data-view="guides">
+        <div class="card">
+          <h3>🔥 Échauffements progressifs (SPP, RAMP &amp; ABC Gérard Mach)</h3>
+          <div id="guidesWarmupList" class="guide-grid"></div>
+        </div>
+
+        <div class="card">
+          <h3>🧘 Retour au calme &amp; Étirements</h3>
+          <div id="guidesCooldownList" class="guide-grid"></div>
+        </div>
+
+        <div class="card">
+          <h3>🩺 Prévention des blessures &amp; Récupération</h3>
+          <div id="guidesPreventionList" class="guide-grid"></div>
+        </div>
+
+        <div class="card" id="guidesNatationCard"></div>
+      </section>
+
+      <!-- ======================== VUE 6 : PROFILS & DONNÉES ======================== -->
+      <section class="view" id="view-profils" data-view="profils">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Profils multi-niveaux</h3>
+              <p class="muted">Créez plusieurs profils indépendants avec suivi séparé</p>
+            </div>
+            <button id="btnNewProfile" class="btn btn-primary btn-sm" type="button">+ Nouveau profil</button>
+          </div>
+          <div id="profilesList" class="profiles-grid"></div>
+        </div>
+
+        <!-- Formulaire création / édition profil -->
+        <div class="card" id="profileFormCard" hidden>
+          <div class="card-header">
+            <h3 id="profileFormTitle">Créer un profil</h3>
+            <button id="btnCancelProfile" class="btn btn-sm btn-ghost" type="button">Annuler</button>
+          </div>
+          <form id="formProfile" class="stack-form">
+            <input type="hidden" id="profId" />
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Nom / Pseudo *</span>
+                <input type="text" id="profName" placeholder="Ex : Alex, Camille..." required />
+              </label>
+              <label class="field">
+                <span>Âge</span>
+                <input type="number" id="profAge" min="11" max="85" value="25" required />
+              </label>
+              <label class="field">
+                <span>Catégorie barème SPP</span>
+                <select id="profSex">
+                  <option value="H">Homme</option>
+                  <option value="F">Femme</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Niveau physique</span>
+                <select id="profLevel">
+                  <option value="debutant">Reprise / Débutant complet</option>
+                  <option value="intermediaire" selected>Intermédiaire</option>
+                  <option value="confirme">Confirmé</option>
+                  <option value="expert">Expert / Compétition</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Statut (optionnel)</span>
+                <select id="profStatus">
+                  <option value="grand_public">Grand public</option>
+                  <option value="jsp">JSP (Jeune Sapeur-Pompier)</option>
+                  <option value="spv">SPV (Sapeur-Pompier Volontaire)</option>
+                  <option value="spp" selected>SPP (Concours / Professionnel)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Date d'épreuve / objectif (optionnel)</span>
+                <input type="date" id="profExamDate" />
+              </label>
+            </div>
+
+            <h4 class="form-section-title">Objectifs cibles par épreuve</h4>
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Palier Luc Léger cible</span>
+                <input type="number" id="profTargetLuc" min="1" max="20" step="0.5" value="12" />
+              </label>
+              <label class="field">
+                <span>Tractions cibles (RM)</span>
+                <input type="number" id="profTargetTrac" min="1" max="40" value="12" />
+              </label>
+              <label class="field">
+                <span>Gainage cible (secondes)</span>
+                <input type="number" id="profTargetGain" min="20" max="600" step="10" value="180" />
+              </label>
+              <label class="field">
+                <span>Parcours cible (secondes)</span>
+                <input type="number" id="profTargetParc" min="60" max="600" step="5" value="240" />
+              </label>
+            </div>
+
+            <h4 class="form-section-title">Scores actuels / Records de départ (calibrage anti-blessure)</h4>
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Dernier palier Luc Léger</span>
+                <input type="number" id="profInitLuc" min="0" max="20" step="0.5" placeholder="Ex : 8.5" />
+              </label>
+              <label class="field">
+                <span>Record actuel Tractions</span>
+                <input type="number" id="profInitTrac" min="0" max="50" placeholder="Ex : 6" />
+              </label>
+              <label class="field">
+                <span>Record actuel Gainage (s)</span>
+                <input type="number" id="profInitGain" min="0" max="600" placeholder="Ex : 90" />
+              </label>
+              <label class="field">
+                <span>Meilleur Parcours actuel (s)</span>
+                <input type="number" id="profInitParc" min="0" max="600" placeholder="Ex : 265" />
+              </label>
+            </div>
+
+            <button class="btn btn-primary btn-xl" type="submit">💾 Enregistrer le profil</button>
+          </form>
+        </div>
+
+        <!-- Sauvegarde / Import / Export JSON -->
+        <div class="card">
+          <h3>Sauvegarde &amp; Transfert JSON</h3>
+          <p class="muted">Toutes vos données restent stockées localement sur votre appareil. Exportez un fichier JSON pour sauvegarder ou transférer votre suivi.</p>
+          <div class="touch-actions-row">
+            <button id="btnExportJson" class="btn btn-secondary btn-lg" type="button">⬇️ Exporter JSON</button>
+            <label class="btn btn-secondary btn-lg file-btn">
+              ⬆️ Importer JSON
+              <input type="file" id="inputImportJson" accept="application/json,.json" hidden />
+            </label>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Modale RPE pour validation de séance -->
+    <div class="modal-backdrop" id="rpeModal" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="rpeModalTitle">
+        <h3 id="rpeModalTitle">Valider la séance</h3>
+        <p class="muted" id="rpeModalSubtitle">Évaluez votre ressenti d'effort (RPE 1 à 10)</p>
+        <div class="rpe-grid" id="rpeButtonsGrid"></div>
+        <div class="rpe-desc" id="rpeSelectedDesc">Sélectionnez un score RPE</div>
+        <label class="field">
+          <span>Note / sensation (optionnel)</span>
+          <input type="text" id="rpeNoteInput" placeholder="Ex : Bonnes jambes, repos suffisant..." />
+        </label>
+        <div class="touch-actions-row">
+          <button id="btnRpeConfirm" class="btn btn-success btn-lg" type="button">✓ Enregistrer</button>
+          <button id="btnRpeCancel" class="btn btn-ghost btn-lg" type="button">Annuler</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast de notification -->
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- Navigation basse mobile-first -->
+    <nav class="bottom-nav" aria-label="Navigation principale">
+      <button class="nav-item active" data-nav="dashboard" type="button">
+        <span class="nav-icon">📊</span><span>Tableau</span>
+      </button>
+      <button class="nav-item" data-nav="luc-leger" type="button">
+        <span class="nav-icon">🏃</span><span>Luc Léger</span>
+      </button>
+      <button class="nav-item" data-nav="epreuves" type="button">
+        <span class="nav-icon">💪</span><span>Épreuves</span>
+      </button>
+      <button class="nav-item" data-nav="hiit" type="button">
+        <span class="nav-icon">⚡</span><span>HIIT</span>
+      </button>
+      <button class="nav-item" data-nav="guides" type="button">
+        <span class="nav-icon">🩺</span><span>Guides</span>
+      </button>
+      <button class="nav-item" data-nav="profils" type="button">
+        <span class="nav-icon">👤</span><span>Profils</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="./audio.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
