@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#e63946" />
-  <meta name="description" content="Application PWA hors ligne de préparation physique Sapeurs-Pompiers & HIIT multi-niveaux : Luc Léger, tractions, gainage, parcours et séances HIIT." />
+  <meta name="description" content="Application PWA hors ligne de préparation physique Sapeurs-Pompiers & HIIT multi-niveaux : Luc Léger, VMA, tractions, gainage, parcours, natation 50 m et HIIT." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Prépa Pompiers &amp; HIIT — Multi-Niveaux</title>
@@ -19,7 +19,7 @@
     <header class="topbar">
       <div class="topbar-brand">
         <span class="brand-badge" aria-hidden="true">🔥</span>
-        <div>
+        <div class="brand-text">
           <h1 class="brand-title">Prépa SP &amp; HIIT</h1>
           <span class="brand-sub" id="offlineBadge">Prêt hors ligne</span>
         </div>
@@ -28,13 +28,19 @@
       <div class="topbar-actions">
         <button id="btnProfileQuick" class="chip-btn" type="button" title="Changer ou gérer les profils">
           <span class="dot-status"></span>
-          <span id="headerProfileName">Profil</span>
+          <span id="headerProfileName">Prépa</span>
         </button>
         <button id="btnAudioToggle" class="icon-btn" type="button" aria-label="Activer ou couper le son" title="Son &amp; bips">🔊</button>
         <button id="btnVoiceToggle" class="icon-btn" type="button" aria-label="Activer ou couper la voix" title="Annonces vocales">🗣️</button>
         <button id="btnThemeToggle" class="icon-btn" type="button" aria-label="Changer de thème" title="Mode clair / sombre">☀️</button>
       </div>
     </header>
+
+    <!-- Bandeau mise à jour PWA -->
+    <div id="swUpdateBanner" class="update-banner" hidden>
+      <span>✨ Nouvelle version disponible hors ligne</span>
+      <button id="btnSwReload" class="btn btn-sm btn-primary" type="button">Actualiser</button>
+    </div>
 
     <!-- Contenu principal -->
     <main class="main-content" id="mainContent">
@@ -43,14 +49,16 @@
       <section class="view active" id="view-dashboard" data-view="dashboard">
         <div class="hero-card" id="dashboardHero">
           <div class="hero-top">
-            <div>
+            <div class="row-gap">
               <span class="badge badge-red" id="dashStatusBadge">SPP</span>
               <span class="badge badge-amber" id="dashLevelBadge">Intermédiaire</span>
+              <span class="badge badge-cyan" id="dashPhaseBadge" hidden>Phase</span>
             </div>
             <div class="countdown-pill" id="dashCountdown" hidden>J-90</div>
           </div>
           <h2 class="hero-title" id="dashGreeting">Bonjour !</h2>
           <p class="hero-desc" id="dashAdvice"></p>
+          <div class="zones-strip" id="dashHrZones"></div>
         </div>
 
         <!-- 4 KPI épreuves -->
@@ -105,6 +113,7 @@
             </div>
             <button class="btn btn-sm btn-ghost" id="btnResetWeek" type="button">Nouvelle semaine</button>
           </div>
+          <div id="planPeriodizationNote" class="callout-info" hidden></div>
           <div class="week-progress-row">
             <span id="weekDoneText">0 / 7 séances validées</span>
             <span id="weekRpeAvg" class="muted">RPE moyen : --</span>
@@ -126,7 +135,17 @@
               <div class="chart-svg-wrap" id="chartLuc"></div>
             </div>
             <div class="chart-box">
-              <div class="chart-title"><span>💪 Tractions (Max / séance)</span><strong id="chartTracBest">--</strong></div>
+              <div class="chart-title">
+                <span>💪 Tractions</span>
+                <div class="row-gap">
+                  <select id="chartTracFilter" class="select-xs" aria-label="Filtrer variante tractions">
+                    <option value="strictes_lestees">Strictes / Lestées</option>
+                    <option value="preparatoires">Préparatoires</option>
+                    <option value="all">Toutes (reps)</option>
+                  </select>
+                  <strong id="chartTracBest">--</strong>
+                </div>
+              </div>
               <div class="chart-svg-wrap" id="chartTrac"></div>
             </div>
             <div class="chart-box">
@@ -147,9 +166,11 @@
             <select id="historyFilter" class="select-sm" aria-label="Filtrer l'historique">
               <option value="all">Toutes les épreuves</option>
               <option value="luc_leger">Luc Léger</option>
+              <option value="vma">Fractionné VMA</option>
               <option value="tractions">Tractions</option>
               <option value="gainage">Gainage</option>
               <option value="parcours">Parcours</option>
+              <option value="natation">Natation 50 m</option>
               <option value="hiit">Séances HIIT</option>
             </select>
           </div>
@@ -157,86 +178,154 @@
         </div>
       </section>
 
-      <!-- ======================== VUE 2 : LUC LÉGER ======================== -->
+      <!-- ======================== VUE 2 : LUC LÉGER & FRACTIONNÉ VMA ======================== -->
       <section class="view" id="view-luc-leger" data-view="luc-leger">
+        <!-- Raccourci échauffement terrain -->
+        <div class="card compact-card">
+          <details>
+            <summary class="details-summary">🔥 Échauffement rapide avant course (8–12 min + ABC Gérard Mach)</summary>
+            <div class="details-body">
+              <ul class="bullet-list">
+                <li><strong>5 min</strong> footing très lent (aisance respiratoire) + cercles chevilles/genoux/hanches.</li>
+                <li><strong>3 min Gammes ABC</strong> sur 20 m : montées de genoux (A), griffés actifs (B), talons-fesses (C).</li>
+                <li><strong>2 min</strong> : 3 accélérations progressives sur 20 m avec demi-tours maîtrisés.</li>
+              </ul>
+            </div>
+          </details>
+        </div>
+
         <div class="card luc-stage-card">
-          <div class="luc-mode-row">
+          <div class="luc-mode-row three-cols">
             <button class="pill-tab active" data-luc-mode="officiel" type="button">Test officiel</button>
-            <button class="pill-tab" data-luc-mode="decouverte" type="button">Découverte / Ciblé</button>
+            <button class="pill-tab" data-luc-mode="decouverte" type="button">Découverte</button>
+            <button class="pill-tab" data-luc-mode="vma" type="button">Fractionné VMA</button>
           </div>
 
-          <div id="lucDiscoveryControls" class="luc-config-grid" hidden>
-            <label class="field">
-              <span>Palier de départ</span>
-              <select id="lucStartStage"></select>
-            </label>
-            <label class="field">
-              <span>Allure</span>
-              <select id="lucPaceMode">
-                <option value="progressif">Progressif (+0,5 km/h / min)</option>
-                <option value="fixe">Palier fixe (répétitions VMA)</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>Arrêt auto au palier</span>
-              <select id="lucAutoStopStage">
-                <option value="none">Manuel (jusqu'à arrêt)</option>
-              </select>
-            </label>
+          <!-- PANNEAU LUC LÉGER (Officiel + Découverte) -->
+          <div id="lucPanelTest">
+            <div id="lucDiscoveryControls" class="luc-config-grid" hidden>
+              <label class="field">
+                <span>Palier de départ</span>
+                <select id="lucStartStage"></select>
+              </label>
+              <label class="field">
+                <span>Allure</span>
+                <select id="lucPaceMode">
+                  <option value="progressif">Progressif (+0,5 km/h / min)</option>
+                  <option value="fixe">Palier fixe (répétitions VMA)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Arrêt auto au palier</span>
+                <select id="lucAutoStopStage">
+                  <option value="none">Manuel (jusqu'à arrêt)</option>
+                </select>
+              </label>
+            </div>
+
+            <!-- Affichage Géant Terrain -->
+            <div class="giant-display" id="lucGiantBox">
+              <div class="giant-top-meta">
+                <span class="direction-badge" id="lucDirectionBadge">PRÊT — 20 M</span>
+                <span class="shuttle-counter" id="lucShuttleMeta">Navette 0 / 7</span>
+              </div>
+
+              <div class="giant-stage-row">
+                <div class="giant-stat">
+                  <span class="giant-label">PALIER</span>
+                  <span class="giant-number" id="lucStageDisplay">0</span>
+                </div>
+                <div class="giant-divider"></div>
+                <div class="giant-stat">
+                  <span class="giant-label">VITESSE</span>
+                  <span class="giant-number accent-amber" id="lucSpeedDisplay">8.0</span>
+                  <span class="giant-unit">km/h</span>
+                </div>
+              </div>
+
+              <div class="beep-countdown-box">
+                <div class="beep-countdown-head">
+                  <span>Prochain bip</span>
+                  <strong class="beep-sec" id="lucNextBeepSec">9.0 s</strong>
+                </div>
+                <div class="progress-track lg">
+                  <div class="progress-fill" id="lucBeepProgress"></div>
+                </div>
+                <div class="luc-sub-timers">
+                  <span>Chrono total : <strong id="lucTotalClock">00:00</strong></span>
+                  <span>Palier exact : <strong id="lucExactLabel">0P00</strong></span>
+                  <span>VMA piste est. : <strong id="lucVmaLive">9.0 km/h</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Gros boutons tactiles -->
+            <div class="touch-actions-row">
+              <button id="btnLucStart" class="btn btn-primary btn-xl" type="button">▶ Démarrer</button>
+              <button id="btnLucPause" class="btn btn-secondary btn-xl" type="button" hidden>⏸ Pause</button>
+              <button id="btnLucStopSave" class="btn btn-success btn-xl" type="button" disabled>✓ Stop &amp; Enregistrer</button>
+              <button id="btnLucReset" class="btn btn-ghost btn-lg" type="button">↺ Réinitialiser</button>
+            </div>
+
+            <div id="lucResultBanner" class="result-banner" hidden></div>
           </div>
 
-          <!-- Affichage Géant Terrain -->
-          <div class="giant-display" id="lucGiantBox">
-            <div class="giant-top-meta">
-              <span class="direction-badge" id="lucDirectionBadge">PRÊT — 20 M</span>
-              <span class="shuttle-counter" id="lucShuttleMeta">Navette 0 / 7</span>
+          <!-- PANNEAU FRACTIONNÉ VMA (Reiss & Prévost) -->
+          <div id="lucPanelVma" hidden>
+            <div class="form-grid-3" style="margin-top:12px;">
+              <label class="field">
+                <span>VMA piste (km/h)</span>
+                <input type="number" id="vmaInputSpeed" min="8" max="24" step="0.5" value="13.5" />
+              </label>
+              <label class="field">
+                <span>Format (Reiss &amp; Prévost)</span>
+                <select id="vmaFormatSelect">
+                  <option value="15_15_110">15/15 à 110 % VMA (Aérobie)</option>
+                  <option value="30_30_115" selected>30/30 à 115 % VMA (Mixte)</option>
+                  <option value="30_30_120">30/30 à 120 % VMA (Intensif)</option>
+                  <option value="30_15_105">30/15 à 105 % VMA (Ratio 2:1)</option>
+                  <option value="20_10_115">20/10 à 115 % VMA (Tabata piste)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Structure (Blocs × Répétitions)</span>
+                <select id="vmaBlocksSelect">
+                  <option value="2x8">2 blocs × 8 reps (récup 3 min)</option>
+                  <option value="2x10" selected>2 blocs × 10 reps (récup 3 min)</option>
+                  <option value="2x12">2 blocs × 12 reps (récup 3 min)</option>
+                  <option value="3x10">3 blocs × 10 reps (récup 3 min)</option>
+                </select>
+              </label>
             </div>
 
-            <div class="giant-stage-row">
-              <div class="giant-stat">
-                <span class="giant-label">PALIER</span>
-                <span class="giant-number" id="lucStageDisplay">0</span>
-              </div>
-              <div class="giant-divider"></div>
-              <div class="giant-stat">
-                <span class="giant-label">VITESSE</span>
-                <span class="giant-number accent-amber" id="lucSpeedDisplay">8.0</span>
-                <span class="giant-unit">km/h</span>
-              </div>
-            </div>
+            <div class="callout-tip" id="vmaCalcBox"></div>
 
-            <div class="beep-countdown-box">
-              <div class="beep-countdown-head">
-                <span>Prochain bip</span>
-                <strong class="beep-sec" id="lucNextBeepSec">9.0 s</strong>
+            <div class="giant-display" id="vmaGiantBox">
+              <div class="giant-top-meta">
+                <span class="badge badge-amber" id="vmaPhaseBadge">PRÊT</span>
+                <span class="shuttle-counter" id="vmaRepCounter">Bloc 1/2 • Rep 0/10</span>
               </div>
+              <div class="giant-clock" id="vmaClockDisplay">00:30</div>
               <div class="progress-track lg">
-                <div class="progress-fill" id="lucBeepProgress"></div>
+                <div class="progress-fill" id="vmaProgressBar"></div>
               </div>
-              <div class="luc-sub-timers">
-                <span>Chrono total : <strong id="lucTotalClock">00:00</strong></span>
-                <span>Palier exact : <strong id="lucExactLabel">0P00</strong></span>
-                <span>VMA piste est. : <strong id="lucVmaLive">9.0 km/h</strong></span>
-              </div>
+              <p class="muted" id="vmaDistanceReminder">Distance cible par répétition : -- m</p>
+            </div>
+
+            <div class="touch-actions-row">
+              <button id="btnVmaStart" class="btn btn-primary btn-xl" type="button">▶ Lancer Fractionné</button>
+              <button id="btnVmaPause" class="btn btn-secondary btn-xl" type="button" hidden>⏸ Pause</button>
+              <button id="btnVmaStop" class="btn btn-success btn-xl" type="button" disabled>✓ Terminer &amp; Sauver</button>
+              <button id="btnVmaReset" class="btn btn-ghost btn-lg" type="button">↺ Reset</button>
             </div>
           </div>
-
-          <!-- Gros boutons tactiles -->
-          <div class="touch-actions-row">
-            <button id="btnLucStart" class="btn btn-primary btn-xl" type="button">▶ Démarrer</button>
-            <button id="btnLucPause" class="btn btn-secondary btn-xl" type="button" hidden>⏸ Pause</button>
-            <button id="btnLucStopSave" class="btn btn-success btn-xl" type="button" disabled>✓ Stop &amp; Enregistrer</button>
-            <button id="btnLucReset" class="btn btn-ghost btn-lg" type="button">↺ Réinitialiser</button>
-          </div>
-
-          <div id="lucResultBanner" class="result-banner" hidden></div>
         </div>
 
         <!-- Saisie manuelle rapide -->
         <div class="card">
           <div class="card-header">
             <h3>Saisie rapide d'un résultat Luc Léger</h3>
-            <span class="muted">Enregistrement terrain</span>
+            <span class="muted">Enregistrement terrain ou rétroactif</span>
           </div>
           <form id="formLucManual" class="inline-form">
             <label class="field">
@@ -251,6 +340,10 @@
                 <option value="30">30 s</option>
                 <option value="45">45 s</option>
               </select>
+            </label>
+            <label class="field">
+              <span>Date (optionnel)</span>
+              <input type="date" id="lucManualDate" />
             </label>
             <button class="btn btn-primary" type="submit">Enregistrer</button>
           </form>
@@ -278,10 +371,11 @@
 
       <!-- ======================== VUE 3 : ÉPREUVES COMPLÉMENTAIRES ======================== -->
       <section class="view" id="view-epreuves" data-view="epreuves">
-        <div class="subnav-bar" role="tablist">
+        <div class="subnav-bar four-cols" role="tablist">
           <button class="subnav-btn active" data-epreuve-tab="tractions" type="button">💪 Tractions</button>
           <button class="subnav-btn" data-epreuve-tab="gainage" type="button">🛡️ Gainage</button>
           <button class="subnav-btn" data-epreuve-tab="parcours" type="button">🏃‍♂️ Parcours</button>
+          <button class="subnav-btn" data-epreuve-tab="natation" type="button">🏊 50 m</button>
         </div>
 
         <!-- ---- SOUS-MODULE A : TRACTIONS ---- -->
@@ -316,6 +410,7 @@
             </div>
 
             <div class="callout-tip" id="tracVariantCue"></div>
+            <div class="callout-info" id="tracPrescriptionBox"></div>
 
             <!-- Compteur géant tactile -->
             <div class="rep-counter-box">
@@ -328,7 +423,7 @@
 
               <div class="touch-actions-row">
                 <button id="btnTracFinishSet" class="btn btn-success btn-xl" type="button">✓ Série terminée (+ Repos)</button>
-                <button id="btnTracSaveSession" class="btn btn-amber btn-lg" type="button" disabled>💾 Clôturer &amp; Sauver</button>
+                <button id="btnTracSaveSession" class="btn btn-amber btn-xl" type="button" disabled>💾 Clôturer &amp; Sauver</button>
               </div>
             </div>
 
@@ -412,12 +507,26 @@
 
         <!-- ---- SOUS-MODULE C : PARCOURS D'HABILETÉ / ROBUSTESSE ---- -->
         <div class="epreuve-panel" id="panel-parcours">
+          <div class="card compact-card">
+            <details>
+              <summary class="details-summary">🔥 Échauffement rapide Parcours &amp; Dos (6–8 min)</summary>
+              <div class="details-body">
+                <ul class="bullet-list">
+                  <li>3 min trot léger + mobilité épaules/hanches/chevilles.</li>
+                  <li>10 squats poids de corps + 6 tirages légers ou rétractions scapulaires.</li>
+                  <li>1 passage à vide sur le banc / tunnel pour sécuriser les appuis avant le chrono.</li>
+                </ul>
+              </div>
+            </details>
+          </div>
+
           <div class="card">
             <div class="card-header">
               <div>
                 <h3>Parcours d'Habileté &amp; Robustesse</h3>
                 <p class="muted" id="parcStatsSummary">Meilleur temps net : --</p>
               </div>
+              <span class="badge badge-cyan" id="parcLimitTag">Limite : 04:00</span>
             </div>
 
             <label class="field">
@@ -427,7 +536,7 @@
             <p class="callout-info" id="parcPresetDesc"></p>
 
             <!-- Chronomètre géant Parcours -->
-            <div class="giant-display">
+            <div class="giant-display" id="parcGiantBox">
               <div class="giant-top-meta">
                 <span class="badge badge-cyan" id="parcCurrentStepBadge">Atelier 1</span>
                 <span class="muted" id="parcPenaltyBadge">Pénalités : +0 s</span>
@@ -455,11 +564,15 @@
               <div class="penalty-chips" id="parcPenaltyButtons"></div>
             </div>
 
-            <!-- Score SPP optionnel -->
-            <div id="parcSppScoreRow" class="spp-score-row" hidden>
+            <!-- Score SPP officiel -->
+            <div id="parcSppScoreRow" class="spp-score-row form-grid-2" hidden>
               <label class="field">
-                <span>Longueurs 18 m validées (Étape 6 SPP — 0 à 15 pts)</span>
-                <input type="number" id="parcSppLaps6" min="0" max="15" value="10" />
+                <span>Étapes 1 à 5 validées (0 à 5 pts)</span>
+                <input type="number" id="parcSppSteps15" min="0" max="5" value="0" />
+              </label>
+              <label class="field">
+                <span>Longueurs 18 m étape 6 validées (0 à 15 pts)</span>
+                <input type="number" id="parcSppLaps6" min="0" max="15" value="0" />
               </label>
             </div>
 
@@ -474,11 +587,61 @@
             </div>
           </div>
         </div>
+
+        <!-- ---- SOUS-MODULE D : NATATION 50 M (ÉPREUVE ÉLIMINATOIRE SPP) ---- -->
+        <div class="epreuve-panel" id="panel-natation">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Natation — 50 m Nage Libre (SPP)</h3>
+                <p class="muted" id="natStatsSummary">Meilleur 50 m : --</p>
+              </div>
+              <span class="badge badge-red" id="natThresholdTag">Seuil : ≤ 50 s</span>
+            </div>
+            <p class="callout-info" id="natAdviceBox"></p>
+
+            <div class="giant-display">
+              <span class="giant-label">CHRONO 50 M NAGE LIBRE</span>
+              <div class="giant-clock" id="natClockDisplay">00:00.0</div>
+              <div class="progress-track lg">
+                <div class="progress-fill fill-cyan" id="natProgressBar"></div>
+              </div>
+            </div>
+
+            <div class="touch-actions-row">
+              <button id="btnNatStart" class="btn btn-primary btn-xl" type="button">▶ Départ</button>
+              <button id="btnNatStop" class="btn btn-success btn-xl" type="button" disabled>⏹ Stop &amp; Enregistrer</button>
+              <button id="btnNatReset" class="btn btn-ghost btn-lg" type="button">↺ Reset</button>
+            </div>
+
+            <form id="formNatManual" class="inline-form" style="margin-top:16px;">
+              <label class="field">
+                <span>Saisie manuelle 50 m (secondes)</span>
+                <input type="number" id="natManualSec" min="18" max="180" step="0.1" placeholder="Ex : 46.5" required />
+              </label>
+              <button class="btn btn-secondary" type="submit">Enregistrer le temps</button>
+            </form>
+          </div>
+        </div>
       </section>
 
       <!-- ======================== VUE 4 : GÉNÉRATEUR & TIMER HIIT ======================== -->
       <section class="view" id="view-hiit" data-view="hiit">
-        <!-- Timer HIIT actif -->
+        <!-- Raccourci échauffement HIIT -->
+        <div class="card compact-card">
+          <details>
+            <summary class="details-summary">🔥 Échauffement express avant HIIT (5–8 min)</summary>
+            <div class="details-body">
+              <ul class="bullet-list">
+                <li>2 min mobilisation articulaire douce (épaules, poignets, hanches, chevilles, dos).</li>
+                <li>2 tours tranquilles : 10 Air Squats + 6 Walk-Out / Inch Worms + 20 s Jumping Jacks doux.</li>
+                <li><strong>Matin au réveil</strong> : 8 min mobilisation douce sans flexion/torsion brutale (Reiss &amp; Prévost).</li>
+              </ul>
+            </div>
+          </details>
+        </div>
+
+        <!-- Timer HIIT actif (Circuit / Tabata / AMRAP / EMOM) -->
         <div class="card hiit-timer-card" id="hiitTimerCard" hidden>
           <div class="hiit-timer-top">
             <div>
@@ -495,6 +658,20 @@
             </div>
             <h2 class="hiit-ex-title" id="hiitCurrentExName">Air Squats</h2>
             <p class="hiit-ex-cue" id="hiitCurrentExCue"></p>
+
+            <!-- Contrôle spécifique AMRAP (+1 tour + liste circuit) -->
+            <div id="hiitAmrapPanel" hidden>
+              <div class="amrap-rounds-bar">
+                <span>Tours validés : <strong id="hiitAmrapRoundsCount">0</strong></span>
+                <button id="btnHiitAmrapPlusRound" class="btn btn-success btn-lg" type="button">+1 Tour complété</button>
+              </div>
+              <div id="hiitAmrapExList" class="amrap-list"></div>
+            </div>
+
+            <!-- Contrôle spécifique EMOM (reps finies -> repos restant) -->
+            <div id="hiitEmomPanel" hidden>
+              <button id="btnHiitEmomDone" class="btn btn-success btn-lg" type="button">✓ Reps terminées → Repos restant</button>
+            </div>
 
             <!-- Variantes à la volée pendant l'effort -->
             <div class="variant-switcher" id="hiitLiveVariants">
@@ -518,7 +695,7 @@
           <div class="card-header">
             <div>
               <h3>Générateur de séance HIIT</h3>
-              <p class="muted">Multi-niveaux avec variantes faciles/sans impact à la volée</p>
+              <p class="muted">Multi-niveaux avec alternance musculaire et variantes à la volée</p>
             </div>
           </div>
 
@@ -607,20 +784,28 @@
                 <input type="text" id="customHiitName" placeholder="Ex : Circuit Garde Caserne" required />
               </label>
               <label class="field">
-                <span>Nombre de tours</span>
-                <input type="number" id="customHiitRounds" min="1" max="15" value="4" required />
+                <span>Format</span>
+                <select id="customHiitFormat">
+                  <option value="circuit">Circuit / Intervalles</option>
+                  <option value="emom">EMOM (1 min / exo)</option>
+                  <option value="amrap">AMRAP (compte à rebours continu)</option>
+                </select>
               </label>
               <label class="field">
-                <span>Effort (secondes)</span>
+                <span>Tours (ou durée min si AMRAP)</span>
+                <input type="number" id="customHiitRounds" min="1" max="45" value="4" required />
+              </label>
+              <label class="field">
+                <span>Effort (s)</span>
                 <input type="number" id="customHiitWork" min="10" max="180" step="5" value="40" required />
               </label>
               <label class="field">
-                <span>Repos (secondes)</span>
+                <span>Repos (s)</span>
                 <input type="number" id="customHiitRest" min="0" max="180" step="5" value="20" required />
               </label>
             </div>
             <div class="field">
-              <span>Sélectionnez vos exercices (dans l'ordre souhaité)</span>
+              <span>Cliquez vos exercices dans l'ordre exact souhaité (<strong id="customOrderSummary">0 sélectionné</strong>)</span>
               <div id="customExercisePicker" class="picker-grid"></div>
             </div>
             <button class="btn btn-primary btn-lg" type="submit">💾 Enregistrer la séance personnalisée</button>
@@ -812,7 +997,7 @@
       </div>
     </div>
 
-    <!-- Toast de notification -->
+    <!-- Toast de notification (position haute non bloquante) -->
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
     <!-- Navigation basse mobile-first -->

@@ -3,7 +3,7 @@
  * Compatible GitHub Pages (chemins relatifs).
  */
 
-const CACHE_NAME = 'prep-pompiers-hiit-v1.1.0';
+const CACHE_NAME = 'prep-pompiers-hiit-v1.2.0';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -38,6 +38,12 @@ self.addEventListener('activate', (event) => {
       )
     ).then(() => self.clients.claim())
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('fetch', (event) => {

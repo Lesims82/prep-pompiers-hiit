@@ -1,6 +1,7 @@
 /**
- * app.js — Application complète Prépa Pompiers & HIIT (PWA 100 % hors ligne)
- * ES6+ Vanilla JS, stockage localStorage, graphiques SVG natifs, timers haute précision.
+ * app.js — Prépa Pompiers & HIIT v1.2.0 (PWA 100 % hors ligne)
+ * ES6+ Vanilla JS, Wake Lock terrain, chronos anti-veille, Fractionné VMA,
+ * vrais modes HIIT AMRAP/EMOM, Natation 50 m, périodisation J-XX, SVG natifs.
  */
 
 (() => {
@@ -16,13 +17,15 @@
 
   let state = null;
   let toastTimer = null;
+  let wakeLockSentinel = null;
+  let waitingWorker = null;
 
   // États des modules temps réel
   const luc = {
-    mode: 'officiel',
+    mode: 'officiel', // officiel | decouverte | vma
     running: false,
     paused: false,
-    rafId: null,
+    timerId: null,
     stageIdx: 0,
     shuttleIdx: 0,
     totalElapsedSec: 0,
@@ -35,6 +38,26 @@
     paceMode: 'progressif'
   };
 
+  const vma = {
+    running: false,
+    paused: false,
+    timerId: null,
+    phase: 'prep', // prep | work | rest | blockRest
+    blockIdx: 0,
+    repIdx: 0,
+    totalBlocks: 2,
+    repsPerBlock: 10,
+    workSec: 30,
+    restSec: 30,
+    blockRestSec: 180,
+    pct: 1.15,
+    phaseDurationSec: 5,
+    remainingSec: 5,
+    lastTickMs: 0,
+    lastCountdown: null,
+    completedReps: 0
+  };
+
   const trac = {
     currentReps: 0,
     sets: [],
@@ -44,7 +67,7 @@
 
   const gain = {
     running: false,
-    rafId: null,
+    timerId: null,
     startMs: 0,
     elapsedSec: 0,
     lastMilestone: 0,
@@ -53,13 +76,21 @@
 
   const parc = {
     running: false,
-    rafId: null,
+    timerId: null,
     startMs: 0,
     elapsedSec: 0,
     presetId: 'spp_robustesse',
     ateliers: [],
     splits: [],
-    penalties: []
+    penalties: [],
+    limitNotified: false
+  };
+
+  const nat = {
+    running: false,
+    timerId: null,
+    startMs: 0,
+    elapsedSec: 0
   };
 
   const hiit = {
@@ -68,14 +99,17 @@
     running: false,
     paused: false,
     timerId: null,
-    phase: 'prep', // prep | work | rest | done
+    mode: 'circuit', // circuit | amrap | emom
+    phase: 'prep', // prep | work | rest | emomRest
     roundIdx: 0,
     exIdx: 0,
+    amrapRounds: 0,
     phaseDurationSec: 5,
     remainingSec: 5,
     lastTickMs: 0,
-    variantChoice: {}, // exId -> 'facile' | 'standard' | 'difficile'
-    lastCountdownSpoken: null
+    variantChoice: {},
+    lastCountdownSpoken: null,
+    customSelectedOrder: []
   };
 
   const rpeCtx = {
@@ -83,7 +117,7 @@
     onConfirm: null
   };
 
-  /* ==================== UTILITAIRES ==================== */
+  /* ==================== UTILITAIRES & WAKE LOCK ==================== */
   const $ = (id) => document.getElementById(id);
   const esc = (str) => String(str ?? '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -114,7 +148,7 @@
   function formatPalierLabel(val) {
     const p = Math.floor(val);
     const frac = Math.round((val - p) * 60);
-    const q = Math.floor(frac / 15) * 15;
+    const q = Math.min(45, Math.floor(frac / 15) * 15);
     return `${p}P${String(q).padStart(2, '0')}`;
   }
 
@@ -129,6 +163,35 @@
   function getActiveProfile() {
     if (!state.profiles.length) return null;
     return state.profiles.find((p) => p.id === state.activeProfileId) || state.profiles[0];
+  }
+
+  function anyTimerActive() {
+    return (luc.running && !luc.paused) ||
+      (vma.running && !vma.paused) ||
+      gain.running ||
+      parc.running ||
+      nat.running ||
+      (hiit.running && !hiit.paused);
+  }
+
+  async function acquireWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    try {
+      if (!wakeLockSentinel) {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+        wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+      }
+    } catch (_) {
+      // Non bloquant si refusé par économie batterie
+    }
+  }
+
+  async function releaseWakeLockIfIdle() {
+    if (anyTimerActive()) return;
+    if (wakeLockSentinel) {
+      try { await wakeLockSentinel.release(); } catch (_) {}
+      wakeLockSentinel = null;
+    }
   }
 
   /* ==================== PERSISTANCE LOCALSTORAGE ==================== */
@@ -151,7 +214,8 @@
         luc: null,
         tractions: null,
         gainage: null,
-        parcours: null
+        parcours: null,
+        natation: null
       },
       history: [],
       weeklyPlan: {
@@ -181,7 +245,13 @@
               state.theme = 'light';
               migrated = true;
             }
-            state.version = '1.1.0';
+          }
+          state.profiles.forEach((p) => {
+            if (!p.records) p.records = { luc: null, tractions: null, gainage: null, parcours: null, natation: null };
+            if (p.records.natation === undefined) { p.records.natation = null; migrated = true; }
+          });
+          if (state.version !== '1.2.0') {
+            state.version = '1.2.0';
             migrated = true;
           }
           if (migrated) saveState();
@@ -193,7 +263,7 @@
     }
     const def = createDefaultProfile();
     state = {
-      version: '1.1.0',
+      version: '1.2.0',
       theme: 'light',
       themeUserChosen: false,
       muted: false,
@@ -215,45 +285,61 @@
   function addHistoryEntry(profile, entry) {
     profile.history.unshift({
       id: uid('hist'),
-      date: new Date().toISOString(),
+      date: entry.date || new Date().toISOString(),
       ...entry
     });
-    if (profile.history.length > 300) {
-      profile.history = profile.history.slice(0, 300);
+    profile.history.sort((a, b) => new Date(b.date) - new Date(a.date));
+    if (profile.history.length > 350) {
+      profile.history = profile.history.slice(0, 350);
     }
     recomputeRecords(profile);
     saveState();
   }
 
+  function isStrictPullupVariant(variantId) {
+    return variantId === 'strictes' || variantId === 'lestees';
+  }
+
   function recomputeRecords(profile) {
     const lucs = profile.history.filter((h) => h.type === 'luc_leger').map((h) => h.value);
-    const tracs = profile.history.filter((h) => h.type === 'tractions').map((h) => h.maxSet ?? h.value);
+    const strictTracs = profile.history
+      .filter((h) => h.type === 'tractions' && isStrictPullupVariant(h.variant))
+      .map((h) => h.maxSet ?? h.value);
+    const allRepTracs = profile.history
+      .filter((h) => h.type === 'tractions' && h.variant !== 'suspension')
+      .map((h) => h.maxSet ?? h.value);
     const gains = profile.history.filter((h) => h.type === 'gainage').map((h) => h.value);
     const parcs = profile.history.filter((h) => h.type === 'parcours').map((h) => h.netSec ?? h.value);
+    const nats = profile.history.filter((h) => h.type === 'natation').map((h) => h.value);
 
-    if (lucs.length) profile.records.luc = Math.max(...lucs);
-    if (tracs.length) profile.records.tractions = Math.max(...tracs);
-    if (gains.length) profile.records.gainage = Math.max(...gains);
-    if (parcs.length) profile.records.parcours = Math.min(...parcs);
+    profile.records.luc = lucs.length ? Math.max(...lucs) : null;
+    profile.records.tractions = strictTracs.length
+      ? Math.max(...strictTracs)
+      : (allRepTracs.length ? Math.max(...allRepTracs) : null);
+    profile.records.gainage = gains.length ? Math.max(...gains) : null;
+    profile.records.parcours = parcs.length ? Math.min(...parcs) : null;
+    profile.records.natation = nats.length ? Math.min(...nats) : null;
   }
 
   /* ==================== CALCULS SCIENTIFIQUES (LIVRES) ==================== */
   function estimateLucMetrics(stageDecimal, age = 25, sex = 'H') {
     const paliers = DB.epreuves.lucLeger.paliers;
     const clamped = Math.max(0, Math.min(20, stageDecimal));
-    const baseIdx = Math.min(paliers.length - 1, Math.floor(clamped));
-    const speed = 8.0 + clamped * 0.5;
+    const stageFloor = Math.floor(clamped);
+    const baseIdx = Math.min(paliers.length - 1, stageFloor);
+    // Vitesse réglementaire constante durant tout le palier
+    const speed = +(8.0 + stageFloor * 0.5).toFixed(1);
     const vmaPiste = +(speed + 1.0).toFixed(1);
-    // Formule Léger & coll. (1982) pour jeunes (<18 ans) et formule adulte standard
+
+    // Formules officielles Léger & Lambert (1982)
     let vo2;
     if (age < 18) {
       vo2 = 31.025 + 3.238 * speed - 3.248 * age + 0.1536 * speed * age;
     } else {
-      vo2 = 6 * speed - 27.4;
+      vo2 = 5.857 * speed - 19.458;
     }
     vo2 = Math.max(20, Math.round(vo2 * 10) / 10);
 
-    // Note officielle SPP sur 20
     let noteSPP = 0;
     const field = sex === 'F' ? 'femmeVal' : 'hommeVal';
     for (const row of DB.epreuves.lucLeger.baremeSPP) {
@@ -263,15 +349,38 @@
       }
     }
     return {
-      palier: Math.floor(clamped),
+      palier: stageFloor,
       exactLabel: formatPalierLabel(clamped),
-      speed: +speed.toFixed(1),
+      speed,
       vmaPiste,
       vo2,
       noteSPP,
       eliminatoire: noteSPP < DB.epreuves.lucLeger.noteEliminatoireSPP,
       stageInfo: paliers[baseIdx]
     };
+  }
+
+  function computeHrZones(age) {
+    // Formule de Gellish (Reiss & Prévost)
+    const fcMax = Math.round(206.9 - 0.67 * (Number(age) || 25));
+    return {
+      fcMax,
+      efLow: Math.round(fcMax * 0.65),
+      efHigh: Math.round(fcMax * 0.75),
+      seuilLow: Math.round(fcMax * 0.8),
+      seuilHigh: Math.round(fcMax * 0.88),
+      vmaLow: Math.round(fcMax * 0.92)
+    };
+  }
+
+  function getPeriodizationPhase(examDate) {
+    if (!examDate) return null;
+    const diffDays = Math.ceil((new Date(examDate) - new Date()) / (1000 * 60 * 60 * 24));
+    if (diffDays < 0) return { label: 'Post-épreuve / Récupération', badge: 'Récupération', note: 'Réduisez le volume de 40 % pendant 1 semaine pour régénérer les tendons avant de fixer un nouvel objectif.' };
+    if (diffDays <= 14) return { label: `Affûtage (J-${diffDays})`, badge: 'Affûtage', note: 'Phase d’affûtage (J-14) : diminuez le volume de 35–40 %, conservez quelques rappels courts de qualité, supprimez les séances jusqu’à l’échec et privilégiez le sommeil.' };
+    if (diffDays <= 35) return { label: `Spécifique Concours (J-${diffDays})`, badge: 'Spécifique', note: 'Phase spécifique (3–5 sem. avant épreuve) : simulations chronométrées du Parcours, tests Luc Léger ciblés et rappels Natation 50 m.' };
+    if (diffDays <= 70) return { label: `Développement VMA & Force (J-${diffDays})`, badge: 'Développement', note: 'Phase de développement : progressez sur le fractionné VMA (ratios 1:1 → 2:1) et le volume tractions/gainage. Prévoyez 1 semaine allégée (−30 %) toutes les 4 semaines.' };
+    return { label: `Fondation / PPG (J-${diffDays})`, badge: 'Fondation PPG', note: 'Phase de fondation (Reiss & Prévost) : construisez votre socle aérobie, la technique des mouvements et le gainage profond (+11 % max de volume/sem.).' };
   }
 
   /* ==================== NAVIGATION & THÈME ==================== */
@@ -289,10 +398,12 @@
 
     if (viewName === 'dashboard') renderDashboard();
     if (viewName === 'profils') renderProfilesView();
+    if (viewName === 'luc-leger') syncVmaFromProfile();
     if (viewName === 'epreuves') {
       renderTractionsMeta();
       renderGainageMeta();
       renderParcoursMeta();
+      renderNatationMeta();
     }
     if (viewName === 'hiit') renderHiitCatalog();
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -308,8 +419,9 @@
   }
 
   function applySettingsUI() {
-    document.documentElement.setAttribute('data-theme', state.theme || 'light');
-    $('btnThemeToggle').textContent = (state.theme || 'light') === 'light' ? '☀️' : '🌙';
+    const theme = state.theme || 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+    $('btnThemeToggle').textContent = theme === 'light' ? '☀️' : '🌙';
     window.AudioEngine.setMuted(state.muted);
     window.AudioEngine.setVoiceEnabled(state.voiceEnabled);
     $('btnAudioToggle').textContent = state.muted ? '🔇' : '🔊';
@@ -340,23 +452,43 @@
 
     const lvl = DB.programmes.niveaux[profile.level] || DB.programmes.niveaux.intermediaire;
     const stat = DB.programmes.statuts[profile.status] || DB.programmes.statuts.grand_public;
+    const phase = getPeriodizationPhase(profile.examDate);
+    const hr = computeHrZones(profile.age);
 
     $('dashStatusBadge').textContent = stat.label;
     $('dashLevelBadge').textContent = lvl.label;
     $('dashGreeting').textContent = `Prêt pour l'entraînement, ${profile.name} ?`;
     $('dashAdvice').textContent = `${stat.conseil} (${lvl.resume})`;
 
-    // Compte à rebours épreuve
+    const phaseBadge = $('dashPhaseBadge');
+    if (phase) {
+      phaseBadge.hidden = false;
+      phaseBadge.textContent = phase.badge;
+    } else {
+      phaseBadge.hidden = true;
+    }
+
+    const vmaPisteEst = profile.records.luc != null
+      ? estimateLucMetrics(profile.records.luc, profile.age, profile.sex).vmaPiste
+      : null;
+
+    $('dashHrZones').innerHTML = `
+      <span class="zone-pill">FC max (Gellish) : <strong>${hr.fcMax} bpm</strong></span>
+      <span class="zone-pill">Endurance (EF) : <strong>${hr.efLow}–${hr.efHigh} bpm</strong></span>
+      <span class="zone-pill">Seuil : <strong>${hr.seuilLow}–${hr.seuilHigh} bpm</strong></span>
+      ${vmaPisteEst ? `<span class="zone-pill">VMA piste est. : <strong>${vmaPisteEst} km/h</strong></span>` : ''}
+      ${profile.records.natation != null ? `<span class="zone-pill">50 m Natation : <strong>${profile.records.natation.toFixed(1)} s</strong></span>` : ''}
+    `;
+
     const cdEl = $('dashCountdown');
     if (profile.examDate) {
       const diffDays = Math.ceil((new Date(profile.examDate) - new Date()) / (1000 * 60 * 60 * 24));
       cdEl.hidden = false;
-      cdEl.textContent = diffDays > 0 ? `Épreuve : J-${diffDays}` : (diffDays === 0 ? "Jour J !" : `Épreuve passée (J+${Math.abs(diffDays)})`);
+      cdEl.textContent = diffDays > 0 ? `Épreuve : J-${diffDays}` : (diffDays === 0 ? 'Jour J !' : `Épreuve passée (J+${Math.abs(diffDays)})`);
     } else {
       cdEl.hidden = true;
     }
 
-    // KPIs
     const rec = profile.records;
     const tgt = profile.targets;
 
@@ -377,18 +509,39 @@
     const parcPct = rec.parcours != null ? Math.min(100, Math.round((tgt.parcours / Math.max(1, rec.parcours)) * 100)) : 0;
     $('kpiParcBar').style.width = `${parcPct}%`;
 
-    renderWeeklyPlan(profile);
+    renderWeeklyPlan(profile, phase);
     renderAllCharts(profile);
     renderHistoryList(profile);
   }
 
-  function renderWeeklyPlan(profile) {
-    const plan = DB.programmes.plansHebdomadaires[profile.level] || DB.programmes.plansHebdomadaires.intermediaire;
+  function adaptPlanDayForProfile(day, profile) {
+    const isYouth = profile.status === 'jsp' || Number(profile.age) < 18;
+    if (!isYouth) return day;
+    let details = day.details
+      .replace(/ARI 22 kg/gi, 'sans charge lourde (adaptation croissance JSP)')
+      .replace(/Tractions Lestées/gi, 'Tractions strictes / techniques')
+      .replace(/\+10\/\+20 kg/gi, 'poids du corps maîtrisé')
+      .replace(/SIT Gibala.*$/i, 'Intermittent ludique 15/15 modéré + coordination (protocole S. Ratel).');
+    return { ...day, details };
+  }
+
+  function renderWeeklyPlan(profile, phase = null) {
+    const rawPlan = DB.programmes.plansHebdomadaires[profile.level] || DB.programmes.plansHebdomadaires.intermediaire;
+    const plan = rawPlan.map((d) => adaptPlanDayForProfile(d, profile));
     const completed = profile.weeklyPlan?.completed || {};
     const listEl = $('weeklyPlanList');
     const lvl = DB.programmes.niveaux[profile.level];
+    const isYouth = profile.status === 'jsp' || Number(profile.age) < 18;
 
-    $('planWeekSubtitle').textContent = `${lvl.label} • RPE cible ${lvl.rpeCible} • Progression max +${lvl.progressionVolumeMaxPct} % / sem.`;
+    $('planWeekSubtitle').textContent = `${lvl.label} • RPE cible ${lvl.rpeCible} • Progression max +${lvl.progressionVolumeMaxPct} % / sem.${isYouth ? ' • 🛡️ Mode Jeune/JSP actif' : ''}`;
+
+    const pNote = $('planPeriodizationNote');
+    if (phase) {
+      pNote.hidden = false;
+      pNote.innerHTML = `<strong>${esc(phase.label)} :</strong> ${esc(phase.note)}`;
+    } else {
+      pNote.hidden = true;
+    }
 
     let doneCount = 0;
     let rpeSum = 0;
@@ -431,7 +584,7 @@
         if (profile.weeklyPlan.completed[idx]) {
           delete profile.weeklyPlan.completed[idx];
           saveState();
-          renderWeeklyPlan(profile);
+          renderWeeklyPlan(profile, phase);
           showToast('Séance décochée.');
         } else {
           const day = plan[idx];
@@ -442,7 +595,7 @@
               note
             };
             saveState();
-            renderWeeklyPlan(profile);
+            renderWeeklyPlan(profile, phase);
             showToast(`Séance validée (RPE ${rpe}/10) !`);
           });
         }
@@ -531,38 +684,48 @@
   }
 
   function renderAllCharts(profile) {
-    const getSeries = (type, extractor) => profile.history
-      .filter((h) => h.type === type)
+    if (!profile) return;
+    const getSeries = (type, extractor, extraFilter = null) => profile.history
+      .filter((h) => h.type === type && (!extraFilter || extraFilter(h)))
       .slice(0, 14)
       .reverse()
       .map((h) => ({ y: extractor(h), label: formatDateShort(h.date) }));
 
+    const tracMode = $('chartTracFilter')?.value || 'strictes_lestees';
+    const tracFilter = (h) => {
+      if (tracMode === 'strictes_lestees') return isStrictPullupVariant(h.variant);
+      if (tracMode === 'preparatoires') return h.variant && !isStrictPullupVariant(h.variant) && h.variant !== 'suspension';
+      return h.variant !== 'suspension';
+    };
+
     const lucPts = getSeries('luc_leger', (h) => h.value);
-    const tracPts = getSeries('tractions', (h) => h.maxSet ?? h.value);
+    const tracPts = getSeries('tractions', (h) => h.maxSet ?? h.value, tracFilter);
     const gainPts = getSeries('gainage', (h) => h.value);
     const parcPts = getSeries('parcours', (h) => h.netSec ?? h.value);
 
+    const tracBestInFilter = tracPts.length ? Math.max(...tracPts.map((p) => p.y)) : null;
+
     $('chartLucBest').textContent = profile.records.luc != null ? `PR : ${formatPalierLabel(profile.records.luc)}` : '--';
-    $('chartTracBest').textContent = profile.records.tractions != null ? `RM : ${profile.records.tractions}` : '--';
+    $('chartTracBest').textContent = tracBestInFilter != null ? `RM : ${tracBestInFilter}` : '--';
     $('chartGainBest').textContent = profile.records.gainage != null ? `PR : ${formatClock(profile.records.gainage)}` : '--';
     $('chartParcBest').textContent = profile.records.parcours != null ? `PR : ${formatClock(profile.records.parcours)}` : '--';
 
     renderSvgChart('chartLuc', lucPts, { color: '#e63946', target: profile.targets.luc, format: (v) => `P${v.toFixed(1)}` });
-    renderSvgChart('chartTrac', tracPts, { color: '#f59e0b', target: profile.targets.tractions, format: (v) => `${Math.round(v)}` });
+    renderSvgChart('chartTrac', tracPts, { color: '#f59e0b', target: tracMode === 'strictes_lestees' ? profile.targets.tractions : null, format: (v) => `${Math.round(v)}` });
     renderSvgChart('chartGain', gainPts, { color: '#10b981', target: profile.targets.gainage, format: (v) => `${Math.round(v)}s` });
     renderSvgChart('chartParc', parcPts, { color: '#06b6d4', target: profile.targets.parcours, format: (v) => formatClock(v) });
   }
 
   function renderHistoryList(profile) {
     const filter = $('historyFilter').value;
-    const items = profile.history.filter((h) => filter === 'all' || h.type === filter).slice(0, 20);
+    const items = profile.history.filter((h) => filter === 'all' || h.type === filter).slice(0, 25);
     const el = $('recentHistoryList');
     if (!items.length) {
       el.innerHTML = `<p class="muted">Aucune performance enregistrée dans cette catégorie.</p>`;
       return;
     }
 
-    const icons = { luc_leger: '🏃', tractions: '💪', gainage: '🛡️', parcours: '⏱️', hiit: '⚡' };
+    const icons = { luc_leger: '🏃', vma: '🔥', tractions: '💪', gainage: '🛡️', parcours: '⏱️', natation: '🏊', hiit: '⚡' };
     el.innerHTML = items.map((item) => `
       <div class="history-row">
         <div>
@@ -575,6 +738,7 @@
 
     el.querySelectorAll('[data-del-hist]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (!window.confirm('Supprimer cette performance de l’historique ?')) return;
         const id = btn.dataset.delHist;
         profile.history = profile.history.filter((h) => h.id !== id);
         recomputeRecords(profile);
@@ -585,7 +749,7 @@
     });
   }
 
-  /* ==================== MODULE LUC LÉGER ==================== */
+  /* ==================== MODULE LUC LÉGER & FRACTIONNÉ VMA ==================== */
   function initLucLegerUI() {
     const ll = DB.epreuves.lucLeger;
     const startSel = $('lucStartStage');
@@ -614,11 +778,21 @@
 
     document.querySelectorAll('[data-luc-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (luc.running) return;
+        if (luc.running || vma.running) {
+          showToast('Arrêtez le chronomètre en cours avant de changer de mode.');
+          return;
+        }
         luc.mode = btn.dataset.lucMode;
         document.querySelectorAll('[data-luc-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+        $('lucPanelTest').hidden = luc.mode === 'vma';
+        $('lucPanelVma').hidden = luc.mode !== 'vma';
         $('lucDiscoveryControls').hidden = luc.mode !== 'decouverte';
-        resetLucLeger();
+        if (luc.mode === 'vma') {
+          syncVmaFromProfile();
+          updateVmaCalculator();
+        } else {
+          resetLucLeger();
+        }
       });
     });
 
@@ -632,10 +806,23 @@
       e.preventDefault();
       const st = Number($('lucManualStage').value) || 0;
       const sc = Number($('lucManualSec').value) || 0;
+      const dateStr = $('lucManualDate').value;
+      const customIso = dateStr ? new Date(`${dateStr}T12:00:00`).toISOString() : null;
       const val = +(st + sc / 60).toFixed(2);
-      saveLucResult(val, 'Saisie manuelle');
+      saveLucResult(val, 'Saisie manuelle', customIso);
     });
 
+    // Fractionné VMA
+    ['vmaInputSpeed', 'vmaFormatSelect', 'vmaBlocksSelect'].forEach((id) => {
+      $(id).addEventListener('change', () => { if (!vma.running) updateVmaCalculator(); });
+    });
+    $('btnVmaStart').addEventListener('click', startVmaSession);
+    $('btnVmaPause').addEventListener('click', togglePauseVma);
+    $('btnVmaStop').addEventListener('click', stopAndSaveVma);
+    $('btnVmaReset').addEventListener('click', resetVmaSession);
+
+    syncVmaFromProfile();
+    updateVmaCalculator();
     resetLucLeger();
   }
 
@@ -645,7 +832,8 @@
   }
 
   function resetLucLeger() {
-    cancelAnimationFrame(luc.rafId);
+    clearInterval(luc.timerId);
+    luc.timerId = null;
     luc.running = false;
     luc.paused = false;
     luc.countdownActive = false;
@@ -663,6 +851,7 @@
     $('btnLucStopSave').disabled = true;
     $('lucResultBanner').hidden = true;
     updateLucDisplay();
+    releaseWakeLockIfIdle();
   }
 
   function flashLucBox() {
@@ -688,9 +877,10 @@
     $('btnLucPause').textContent = '⏸ Pause';
     $('btnLucStopSave').disabled = false;
 
+    acquireWakeLock();
     window.AudioEngine.beepCountdown(3);
     $('lucDirectionBadge').textContent = 'PRÉPAREZ-VOUS : 3';
-    luc.rafId = requestAnimationFrame(tickLucLeger);
+    luc.timerId = setInterval(tickLucLeger, 100);
   }
 
   function togglePauseLucLeger() {
@@ -699,15 +889,17 @@
     $('btnLucPause').textContent = luc.paused ? '▶ Reprendre' : '⏸ Pause';
     if (!luc.paused) {
       luc.lastTickMs = performance.now();
-      luc.rafId = requestAnimationFrame(tickLucLeger);
+      acquireWakeLock();
     } else {
-      cancelAnimationFrame(luc.rafId);
+      releaseWakeLockIfIdle();
     }
   }
 
-  function tickLucLeger(nowMs) {
+  function tickLucLeger() {
     if (!luc.running || luc.paused) return;
-    const dt = Math.min(0.25, (nowMs - luc.lastTickMs) / 1000);
+    const nowMs = performance.now();
+    // Delta réel sans plafond 0.25s pour rattraper tout passage en arrière-plan
+    const dt = Math.max(0, (nowMs - luc.lastTickMs) / 1000);
     luc.lastTickMs = nowMs;
 
     if (luc.countdownActive) {
@@ -724,18 +916,21 @@
         window.AudioEngine.beepPalier(luc.stageIdx);
         flashLucBox();
       }
-      luc.rafId = requestAnimationFrame(tickLucLeger);
       return;
     }
 
-    const stageObj = getLucStageObj(luc.stageIdx);
     luc.totalElapsedSec += dt;
     luc.stageElapsedSec += dt;
     luc.shuttleElapsedSec += dt;
 
-    if (luc.shuttleElapsedSec >= stageObj.tempsNavetteSec) {
+    let stageObj = getLucStageObj(luc.stageIdx);
+    let beepTriggered = false;
+    let stageChanged = false;
+
+    while (luc.shuttleElapsedSec >= stageObj.tempsNavetteSec) {
       luc.shuttleElapsedSec -= stageObj.tempsNavetteSec;
       luc.shuttleIdx += 1;
+      beepTriggered = true;
 
       if (luc.shuttleIdx > stageObj.nbNavettes) {
         if (luc.mode === 'decouverte' && luc.autoStopStage !== null && luc.stageIdx >= luc.autoStopStage) {
@@ -745,31 +940,37 @@
         if (luc.mode === 'decouverte' && luc.paceMode === 'fixe') {
           luc.shuttleIdx = 1;
           luc.stageElapsedSec = 0;
-          window.AudioEngine.beepPalier(luc.stageIdx);
+          stageChanged = true;
         } else if (luc.stageIdx < DB.epreuves.lucLeger.paliers.length - 1) {
           luc.stageIdx += 1;
           luc.shuttleIdx = 1;
           luc.stageElapsedSec = 0;
-          window.AudioEngine.beepPalier(luc.stageIdx);
+          stageObj = getLucStageObj(luc.stageIdx);
+          stageChanged = true;
         } else {
           stopAndSaveLucLeger();
           return;
         }
-      } else {
-        window.AudioEngine.beepNavette();
       }
+    }
+
+    if (stageChanged) {
+      window.AudioEngine.beepPalier(luc.stageIdx);
+      flashLucBox();
+    } else if (beepTriggered) {
+      window.AudioEngine.beepNavette();
       flashLucBox();
     }
 
     updateLucDisplay();
-    luc.rafId = requestAnimationFrame(tickLucLeger);
   }
 
   function updateLucDisplay() {
     const stageObj = getLucStageObj(luc.stageIdx);
     const rem = Math.max(0, stageObj.tempsNavetteSec - luc.shuttleElapsedSec);
     const pct = Math.min(100, (luc.shuttleElapsedSec / stageObj.tempsNavetteSec) * 100);
-    const exactDec = luc.stageIdx + Math.min(0.99, luc.stageElapsedSec / 60);
+    const cappedStageSec = Math.min(59.9, luc.stageElapsedSec);
+    const exactDec = luc.stageIdx + cappedStageSec / 60;
 
     $('lucStageDisplay').textContent = stageObj.palier;
     $('lucSpeedDisplay').textContent = stageObj.vitesseKmh.toFixed(1);
@@ -789,23 +990,27 @@
   }
 
   function stopAndSaveLucLeger() {
-    cancelAnimationFrame(luc.rafId);
-    const exactVal = +(luc.stageIdx + Math.min(0.75, Math.floor(luc.stageElapsedSec / 15) * 0.25)).toFixed(2);
+    clearInterval(luc.timerId);
+    luc.timerId = null;
+    const cappedSec = Math.min(59, luc.stageElapsedSec);
+    const exactVal = +(luc.stageIdx + Math.min(0.75, Math.floor(cappedSec / 15) * 0.25)).toFixed(2);
     luc.running = false;
     luc.paused = false;
     $('btnLucStart').hidden = false;
     $('btnLucPause').hidden = true;
     $('btnLucStopSave').disabled = true;
+    releaseWakeLockIfIdle();
     window.AudioEngine.beepFinish('Test terminé');
     saveLucResult(exactVal, luc.mode === 'decouverte' ? 'Mode découverte' : 'Test officiel');
   }
 
-  function saveLucResult(exactVal, sourceLabel) {
+  function saveLucResult(exactVal, sourceLabel, customIsoDate = null) {
     const profile = getActiveProfile();
     const m = estimateLucMetrics(exactVal, profile.age, profile.sex);
 
     addHistoryEntry(profile, {
       type: 'luc_leger',
+      date: customIsoDate || new Date().toISOString(),
       value: exactVal,
       title: `Luc Léger — Palier ${m.exactLabel}`,
       summary: `${m.speed} km/h • VMA piste est. ${m.vmaPiste} km/h • Note SPP (${profile.sex}) : ${m.noteSPP}/20 (${sourceLabel})`
@@ -821,6 +1026,195 @@
       ${m.eliminatoire ? ' — ⚠️ Sous le seuil éliminatoire (5/20)' : ' — ✅ Validé'}
     `;
     showToast(`Luc Léger ${m.exactLabel} enregistré !`);
+  }
+
+  /* ---- FRACTIONNÉ VMA (Reiss & Prévost) ---- */
+  function syncVmaFromProfile() {
+    const profile = getActiveProfile();
+    if (!profile) return;
+    if (profile.records.luc != null) {
+      const m = estimateLucMetrics(profile.records.luc, profile.age, profile.sex);
+      $('vmaInputSpeed').value = m.vmaPiste;
+    }
+    updateVmaCalculator();
+  }
+
+  function parseVmaConfig() {
+    const speedKmh = Math.max(8, Math.min(24, Number($('vmaInputSpeed').value) || 13.5));
+    const [wS, rS, pctInt] = $('vmaFormatSelect').value.split('_').map(Number);
+    const [blocks, reps] = $('vmaBlocksSelect').value.split('x').map(Number);
+    const pct = pctInt / 100;
+    const targetSpeed = +(speedKmh * pct).toFixed(1);
+    const distanceM = Math.round((targetSpeed * 1000 / 3600) * wS);
+    return { speedKmh, workSec: wS, restSec: rS, pct, pctInt, targetSpeed, distanceM, blocks, reps };
+  }
+
+  function updateVmaCalculator() {
+    const cfg = parseVmaConfig();
+    const totalEffortMin = ((cfg.blocks * cfg.reps * cfg.workSec) / 60).toFixed(1);
+    $('vmaCalcBox').innerHTML = `
+      <strong>Allure cible :</strong> ${cfg.targetSpeed} km/h (${cfg.pctInt} % de ${cfg.speedKmh} km/h) •
+      <strong>Distance à parcourir par fraction de ${cfg.workSec} s : ${cfg.distanceM} m</strong> •
+      Temps d'effort cumulé : <strong>${totalEffortMin} min</strong> (récup 3 min entre blocs).
+    `;
+    $('vmaClockDisplay').textContent = formatClock(cfg.workSec);
+    $('vmaRepCounter').textContent = `Bloc 1/${cfg.blocks} • Rep 0/${cfg.reps}`;
+    $('vmaDistanceReminder').textContent = `Distance cible par répétition : ${cfg.distanceM} m (${cfg.targetSpeed} km/h)`;
+  }
+
+  function startVmaSession() {
+    window.AudioEngine.unlock();
+    if (vma.running && vma.paused) {
+      togglePauseVma();
+      return;
+    }
+    const cfg = parseVmaConfig();
+    clearInterval(vma.timerId);
+    vma.running = true;
+    vma.paused = false;
+    vma.phase = 'prep';
+    vma.blockIdx = 0;
+    vma.repIdx = 0;
+    vma.totalBlocks = cfg.blocks;
+    vma.repsPerBlock = cfg.reps;
+    vma.workSec = cfg.workSec;
+    vma.restSec = cfg.restSec;
+    vma.blockRestSec = 180;
+    vma.pct = cfg.pct;
+    vma.phaseDurationSec = 5;
+    vma.remainingSec = 5;
+    vma.completedReps = 0;
+    vma.lastCountdown = null;
+    vma.lastTickMs = performance.now();
+
+    $('btnVmaStart').hidden = true;
+    $('btnVmaPause').hidden = false;
+    $('btnVmaPause').textContent = '⏸ Pause';
+    $('btnVmaStop').disabled = false;
+
+    acquireWakeLock();
+    window.AudioEngine.beepCountdown(3);
+    updateVmaDisplay();
+    vma.timerId = setInterval(tickVma, 100);
+  }
+
+  function tickVma() {
+    if (!vma.running || vma.paused) return;
+    const now = performance.now();
+    const dt = Math.max(0, (now - vma.lastTickMs) / 1000);
+    vma.lastTickMs = now;
+    vma.remainingSec -= dt;
+
+    const ceilSec = Math.ceil(vma.remainingSec);
+    if (ceilSec <= 3 && ceilSec >= 1 && ceilSec !== vma.lastCountdown) {
+      vma.lastCountdown = ceilSec;
+      window.AudioEngine.beepCountdown(ceilSec);
+    }
+
+    if (vma.remainingSec <= 0) {
+      vma.lastCountdown = null;
+      if (vma.phase === 'prep' || vma.phase === 'rest' || vma.phase === 'blockRest') {
+        vma.phase = 'work';
+        vma.phaseDurationSec = vma.workSec;
+        vma.remainingSec = vma.workSec;
+        window.AudioEngine.beepGo('Top course');
+      } else if (vma.phase === 'work') {
+        vma.completedReps += 1;
+        vma.repIdx += 1;
+        if (vma.repIdx >= vma.repsPerBlock) {
+          vma.repIdx = 0;
+          vma.blockIdx += 1;
+          if (vma.blockIdx >= vma.totalBlocks) {
+            stopAndSaveVma();
+            return;
+          }
+          vma.phase = 'blockRest';
+          vma.phaseDurationSec = vma.blockRestSec;
+          vma.remainingSec = vma.blockRestSec;
+          window.AudioEngine.beepRest('Fin de bloc, 3 minutes de repos');
+        } else {
+          vma.phase = 'rest';
+          vma.phaseDurationSec = vma.restSec;
+          vma.remainingSec = vma.restSec;
+          window.AudioEngine.beepRest('Récup');
+        }
+      }
+    }
+    updateVmaDisplay();
+  }
+
+  function updateVmaDisplay() {
+    const cfg = parseVmaConfig();
+    const box = $('vmaGiantBox');
+    const badge = $('vmaPhaseBadge');
+    box.classList.remove('phase-work', 'phase-rest');
+
+    if (vma.phase === 'prep') {
+      badge.className = 'badge badge-amber';
+      badge.textContent = 'PRÉPARATION';
+    } else if (vma.phase === 'work') {
+      badge.className = 'badge badge-red';
+      badge.textContent = `EFFORT — ${cfg.distanceM} M`;
+      box.classList.add('phase-work');
+    } else if (vma.phase === 'blockRest') {
+      badge.className = 'badge badge-cyan';
+      badge.textContent = 'REPOS INTER-BLOC (3 MIN)';
+      box.classList.add('phase-rest');
+    } else {
+      badge.className = 'badge badge-emerald';
+      badge.textContent = 'RÉCUPÉRATION';
+      box.classList.add('phase-rest');
+    }
+
+    $('vmaClockDisplay').textContent = formatClock(Math.ceil(vma.remainingSec));
+    $('vmaRepCounter').textContent = `Bloc ${Math.min(vma.totalBlocks, vma.blockIdx + 1)}/${vma.totalBlocks} • Rep ${vma.repIdx + (vma.phase === 'work' ? 1 : 0)}/${vma.repsPerBlock}`;
+    const pct = Math.max(0, Math.min(100, ((vma.phaseDurationSec - vma.remainingSec) / Math.max(1, vma.phaseDurationSec)) * 100));
+    $('vmaProgressBar').style.width = `${pct.toFixed(1)}%`;
+  }
+
+  function togglePauseVma() {
+    if (!vma.running) return;
+    vma.paused = !vma.paused;
+    $('btnVmaPause').textContent = vma.paused ? '▶ Reprendre' : '⏸ Pause';
+    if (!vma.paused) {
+      vma.lastTickMs = performance.now();
+      acquireWakeLock();
+    } else {
+      releaseWakeLockIfIdle();
+    }
+  }
+
+  function stopAndSaveVma() {
+    const cfg = parseVmaConfig();
+    const repsDone = vma.completedReps;
+    resetVmaSession();
+    window.AudioEngine.beepFinish('Séance VMA terminée');
+    if (repsDone > 0) {
+      const profile = getActiveProfile();
+      addHistoryEntry(profile, {
+        type: 'vma',
+        value: repsDone,
+        title: `Fractionné VMA ${cfg.workSec}/${cfg.restSec} (${cfg.pctInt} %)`,
+        summary: `${repsDone} fractions validées • ${cfg.distanceM} m/rep (${cfg.targetSpeed} km/h sur VMA ${cfg.speedKmh})`
+      });
+      showToast(`Fractionné VMA enregistré (${repsDone} répétitions) !`);
+    }
+  }
+
+  function resetVmaSession() {
+    clearInterval(vma.timerId);
+    vma.timerId = null;
+    vma.running = false;
+    vma.paused = false;
+    $('btnVmaStart').hidden = false;
+    $('btnVmaPause').hidden = true;
+    $('btnVmaStop').disabled = true;
+    $('vmaGiantBox').classList.remove('phase-work', 'phase-rest');
+    $('vmaPhaseBadge').className = 'badge badge-amber';
+    $('vmaPhaseBadge').textContent = 'PRÊT';
+    $('vmaProgressBar').style.width = '0%';
+    updateVmaCalculator();
+    releaseWakeLockIfIdle();
   }
 
   /* ==================== MODULE TRACTIONS ==================== */
@@ -840,6 +1234,7 @@
       $('tracVariantCue').innerHTML = `<strong>Consigne :</strong> ${esc(v.consigne)}<br><span class="muted">Progression : ${esc(v.progression)}</span>`;
       $('tracWeightField').hidden = v.id !== 'lestees';
       $('tracCounterLabel').textContent = v.unite === 'sec' ? 'SÉRIE EN COURS (SECONDES)' : 'SÉRIE EN COURS (RÉPÉTITIONS)';
+      renderTractionsMeta();
     };
 
     sel.addEventListener('change', updateVariantInfo);
@@ -888,6 +1283,7 @@
       const maxSet = Math.max(...trac.sets.map((s) => s.reps));
       const v = tData.variantes.find((x) => x.id === sel.value) || tData.variantes[0];
       const weight = v.id === 'lestees' ? Number($('tracWeightKg').value) || 0 : 0;
+      const unitLabel = v.unite === 'sec' ? ' s' : '';
 
       addHistoryEntry(profile, {
         type: 'tractions',
@@ -896,7 +1292,7 @@
         sets: [...trac.sets],
         variant: v.id,
         title: `Tractions (${v.nom}${weight ? ` +${weight} kg` : ''})`,
-        summary: `${trac.sets.length} séries • Max : ${maxSet} • Volume total : ${total}`
+        summary: `${trac.sets.length} séries • Max : ${maxSet}${unitLabel} • Volume total : ${total}${unitLabel}`
       });
 
       trac.sets = [];
@@ -904,7 +1300,7 @@
       stopTracRestTimer();
       renderTracSets();
       renderTractionsMeta();
-      showToast(`Séance tractions enregistrée (Max ${maxSet}, Volume ${total}) !`);
+      showToast(`Séance tractions enregistrée (Max ${maxSet}${unitLabel}, Volume ${total}${unitLabel}) !`);
     });
   }
 
@@ -946,11 +1342,22 @@
     if (!profile) return;
     const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const vol7 = profile.history
-      .filter((h) => h.type === 'tractions' && new Date(h.date).getTime() >= weekAgo)
+      .filter((h) => h.type === 'tractions' && h.variant !== 'suspension' && new Date(h.date).getTime() >= weekAgo)
       .reduce((sum, h) => sum + (h.value || 0), 0);
 
-    $('tracStatsSummary').textContent = `RM : ${profile.records.tractions ?? '--'} | Volume 7 j : ${vol7}`;
+    const rm = profile.records.tractions;
+    $('tracStatsSummary').textContent = `RM : ${rm ?? '--'} | Volume 7 j (reps) : ${vol7}`;
     $('tracLevelTag').textContent = DB.programmes.niveaux[profile.level]?.label || profile.level;
+
+    // Calibrage automatique GTG / EMOM (50–60 % RM)
+    const pBox = $('tracPrescriptionBox');
+    if (rm && rm >= 2) {
+      const gtg = Math.max(1, Math.round(rm * 0.55));
+      const emom = Math.max(1, Math.round(rm * 0.35));
+      pBox.innerHTML = `<strong>Calibrage auto (basé sur RM ${rm}) :</strong> Grease the Groove : <strong>5 × ${gtg} reps</strong>/jour (loin de l'échec) • EMOM 10' : <strong>${emom} reps/min</strong>.`;
+    } else {
+      pBox.innerHTML = `<strong>Calibrage auto :</strong> Enregistrez votre première séance pour calculer automatiquement vos séries GTG (55 % RM) et EMOM (35 % RM).`;
+    }
   }
 
   /* ==================== MODULE GAINAGE ==================== */
@@ -991,13 +1398,14 @@
     $('btnGainStart').disabled = true;
     $('btnGainStop').disabled = false;
     $('btnGainConfirmSave').hidden = true;
+    acquireWakeLock();
     window.AudioEngine.beepGo('Top gainage');
-    gain.rafId = requestAnimationFrame(tickGainage);
+    gain.timerId = setInterval(tickGainage, 100);
   }
 
-  function tickGainage(nowMs) {
+  function tickGainage() {
     if (!gain.running) return;
-    gain.elapsedSec = (nowMs - gain.startMs) / 1000;
+    gain.elapsedSec = (performance.now() - gain.startMs) / 1000;
     const interval = Number($('gainBeepInterval').value) || 0;
     const profile = getActiveProfile();
     const target = profile?.targets?.gainage || 120;
@@ -1016,18 +1424,18 @@
     } else {
       $('gainMilestoneInfo').textContent = 'Bips intermédiaires désactivés';
     }
-
-    gain.rafId = requestAnimationFrame(tickGainage);
   }
 
   function stopGainage() {
     if (!gain.running) return;
-    cancelAnimationFrame(gain.rafId);
+    clearInterval(gain.timerId);
+    gain.timerId = null;
     gain.running = false;
     gain.pendingSaveSec = Math.round(gain.elapsedSec);
     $('btnGainStart').disabled = false;
     $('btnGainStop').disabled = true;
     $('btnGainConfirmSave').hidden = false;
+    releaseWakeLockIfIdle();
     window.AudioEngine.beepFinish('Gainage validé');
     showToast('Vérifiez votre posture ci-dessous puis cliquez sur Enregistrer.');
   }
@@ -1053,7 +1461,8 @@
   }
 
   function resetGainage() {
-    cancelAnimationFrame(gain.rafId);
+    clearInterval(gain.timerId);
+    gain.timerId = null;
     gain.running = false;
     gain.elapsedSec = 0;
     gain.lastMilestone = 0;
@@ -1065,6 +1474,7 @@
     $('btnGainConfirmSave').hidden = true;
     const interval = Number($('gainBeepInterval').value) || 30;
     $('gainMilestoneInfo').textContent = interval ? `Prochain bip palier : ${formatClock(interval)}` : 'Bips désactivés';
+    releaseWakeLockIfIdle();
   }
 
   function renderGainageMeta() {
@@ -1124,6 +1534,13 @@
     loadParcoursPreset(pData.presets[0].id);
   }
 
+  function getParcoursTimeLimitSec() {
+    const preset = DB.epreuves.parcours.presets.find((p) => p.id === parc.presetId);
+    const profile = getActiveProfile();
+    if (!preset) return 240;
+    return profile?.sex === 'F' ? preset.tempsLimiteFemmeSec : preset.tempsLimiteHommeSec;
+  }
+
   function loadParcoursPreset(presetId) {
     const preset = DB.epreuves.parcours.presets.find((p) => p.id === presetId) || DB.epreuves.parcours.presets[0];
     parc.presetId = preset.id;
@@ -1137,20 +1554,28 @@
     window.AudioEngine.unlock();
     if (parc.running) return;
     parc.running = true;
+    parc.limitNotified = false;
     parc.startMs = performance.now() - parc.elapsedSec * 1000;
     $('btnParcStart').disabled = true;
     $('btnParcLap').disabled = false;
     $('btnParcFinish').disabled = false;
+    acquireWakeLock();
     window.AudioEngine.beepGo('Départ parcours');
-    parc.rafId = requestAnimationFrame(tickParcours);
+    parc.timerId = setInterval(tickParcours, 100);
     renderParcoursAteliers();
   }
 
-  function tickParcours(nowMs) {
+  function tickParcours() {
     if (!parc.running) return;
-    parc.elapsedSec = (nowMs - parc.startMs) / 1000;
+    parc.elapsedSec = (performance.now() - parc.startMs) / 1000;
+    const limitSec = getParcoursTimeLimitSec();
+    if (!parc.limitNotified && parc.elapsedSec >= limitSec) {
+      parc.limitNotified = true;
+      $('parcGiantBox').classList.add('phase-work');
+      window.AudioEngine.beepFinish('Temps limite atteint !');
+      showToast(`⏱️ Temps limite officiel atteint (${formatClock(limitSec)}) !`);
+    }
     updateParcoursDisplay();
-    parc.rafId = requestAnimationFrame(tickParcours);
   }
 
   function recordParcoursLap() {
@@ -1163,6 +1588,9 @@
       cumulSec: parc.elapsedSec,
       lapSec: parc.elapsedSec - prevCumul
     });
+    if (parc.presetId === 'spp_robustesse') {
+      $('parcSppSteps15').value = Math.min(5, parc.splits.length);
+    }
     window.AudioEngine.beepLap();
     renderParcoursAteliers();
     updateParcoursDisplay();
@@ -1170,7 +1598,8 @@
 
   function finishParcours() {
     if (!parc.running) return;
-    cancelAnimationFrame(parc.rafId);
+    clearInterval(parc.timerId);
+    parc.timerId = null;
     parc.running = false;
     const rawSec = Math.round(parc.elapsedSec * 10) / 10;
     const penSec = parc.penalties.reduce((sum, p) => sum + p.secondes, 0);
@@ -1181,9 +1610,10 @@
 
     let sppNoteTxt = '';
     if (parc.presetId === 'spp_robustesse') {
-      const steps15 = Math.min(5, Math.max(parc.splits.length, 5));
+      const steps15 = Math.max(0, Math.min(5, Number($('parcSppSteps15').value) || 0));
       const laps6 = Math.max(0, Math.min(15, Number($('parcSppLaps6').value) || 0));
-      sppNoteTxt = ` • Score SPP : ${Math.min(20, steps15 + laps6)}/20`;
+      const totalPts = Math.min(20, steps15 + laps6);
+      sppNoteTxt = ` • Score SPP : ${totalPts}/20 (${steps15}/5 + ${laps6}×18m)`;
     }
 
     const prDelta = prevBest != null ? ` (vs PR : ${netSec <= prevBest ? '' : '+'}${(netSec - prevBest).toFixed(1)} s)` : ' (Nouveau PR !)';
@@ -1199,6 +1629,7 @@
       summary: `Brut ${formatClock(rawSec, true)} + Pén. ${penSec}s = Net ${formatClock(netSec, true)}${sppNoteTxt}${prDelta}`
     });
 
+    releaseWakeLockIfIdle();
     window.AudioEngine.beepFinish('Parcours terminé');
     showToast(`Parcours net ${formatClock(netSec, true)} enregistré !`);
     $('btnParcStart').disabled = false;
@@ -1208,16 +1639,22 @@
   }
 
   function resetParcours() {
-    cancelAnimationFrame(parc.rafId);
+    clearInterval(parc.timerId);
+    parc.timerId = null;
     parc.running = false;
     parc.elapsedSec = 0;
     parc.splits = [];
     parc.penalties = [];
+    parc.limitNotified = false;
+    $('parcSppSteps15').value = 0;
+    $('parcSppLaps6').value = 0;
+    $('parcGiantBox').classList.remove('phase-work');
     $('btnParcStart').disabled = false;
     $('btnParcLap').disabled = true;
     $('btnParcFinish').disabled = true;
     updateParcoursDisplay();
     renderParcoursAteliers();
+    releaseWakeLockIfIdle();
   }
 
   function updateParcoursDisplay() {
@@ -1229,6 +1666,7 @@
     $('btnParcUndoPenalty').disabled = parc.penalties.length === 0;
     const curStep = Math.min(parc.ateliers.length, parc.splits.length + 1);
     $('parcCurrentStepBadge').textContent = `Atelier ${curStep} / ${Math.max(1, parc.ateliers.length)}`;
+    $('parcLimitTag').textContent = `Limite : ${formatClock(getParcoursTimeLimitSec())}`;
   }
 
   function renderParcoursAteliers() {
@@ -1259,6 +1697,93 @@
     const profile = getActiveProfile();
     if (!profile) return;
     $('parcStatsSummary').textContent = `Meilleur temps net : ${profile.records.parcours != null ? formatClock(profile.records.parcours, true) : '--'}`;
+    $('parcLimitTag').textContent = `Limite : ${formatClock(getParcoursTimeLimitSec())}`;
+  }
+
+  /* ==================== MODULE NATATION 50 M ==================== */
+  function initNatationUI() {
+    const nData = DB.epreuves.natation;
+    $('natAdviceBox').textContent = nData.conseil;
+
+    $('btnNatStart').addEventListener('click', () => {
+      window.AudioEngine.unlock();
+      if (nat.running) return;
+      nat.running = true;
+      nat.startMs = performance.now() - nat.elapsedSec * 1000;
+      $('btnNatStart').disabled = true;
+      $('btnNatStop').disabled = false;
+      acquireWakeLock();
+      window.AudioEngine.beepGo('Top 50 mètres');
+      nat.timerId = setInterval(() => {
+        nat.elapsedSec = (performance.now() - nat.startMs) / 1000;
+        const limit = getNatationThresholdSec();
+        $('natClockDisplay').textContent = formatClock(nat.elapsedSec, true);
+        $('natProgressBar').style.width = `${Math.min(100, (nat.elapsedSec / limit) * 100).toFixed(1)}%`;
+      }, 100);
+    });
+
+    $('btnNatStop').addEventListener('click', () => {
+      if (!nat.running) return;
+      clearInterval(nat.timerId);
+      nat.timerId = null;
+      nat.running = false;
+      const val = Math.round(nat.elapsedSec * 10) / 10;
+      $('btnNatStart').disabled = false;
+      $('btnNatStop').disabled = true;
+      releaseWakeLockIfIdle();
+      window.AudioEngine.beepFinish('50 mètres terminé');
+      saveNatationResult(val);
+    });
+
+    $('btnNatReset').addEventListener('click', () => {
+      clearInterval(nat.timerId);
+      nat.timerId = null;
+      nat.running = false;
+      nat.elapsedSec = 0;
+      $('natClockDisplay').textContent = '00:00.0';
+      $('natProgressBar').style.width = '0%';
+      $('btnNatStart').disabled = false;
+      $('btnNatStop').disabled = true;
+      releaseWakeLockIfIdle();
+    });
+
+    $('formNatManual').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = Number($('natManualSec').value);
+      if (!val || val <= 0) return;
+      saveNatationResult(Math.round(val * 10) / 10);
+      $('natManualSec').value = '';
+    });
+
+    renderNatationMeta();
+  }
+
+  function getNatationThresholdSec() {
+    const profile = getActiveProfile();
+    return profile?.sex === 'F' ? DB.epreuves.natation.seuilFemmeSec : DB.epreuves.natation.seuilHommeSec;
+  }
+
+  function saveNatationResult(sec) {
+    const profile = getActiveProfile();
+    const limit = getNatationThresholdSec();
+    const ok = sec <= limit;
+    addHistoryEntry(profile, {
+      type: 'natation',
+      value: sec,
+      passed: ok,
+      title: `Natation 50 m — ${sec.toFixed(1)} s`,
+      summary: `${ok ? '✅ Validé' : '⚠️ Éliminatoire'} (seuil SPP ${profile.sex} : ≤ ${limit} s)`
+    });
+    renderNatationMeta();
+    showToast(`50 m enregistré : ${sec.toFixed(1)} s (${ok ? 'Validé' : 'Au-dessus du seuil'})`);
+  }
+
+  function renderNatationMeta() {
+    const profile = getActiveProfile();
+    if (!profile) return;
+    const limit = getNatationThresholdSec();
+    $('natThresholdTag').textContent = `Seuil (${profile.sex}) : ≤ ${limit} s`;
+    $('natStatsSummary').textContent = `Meilleur 50 m : ${profile.records.natation != null ? `${profile.records.natation.toFixed(1)} s` : '--'}`;
   }
 
   /* ==================== MODULE HIIT MULTI-NIVEAUX ==================== */
@@ -1277,12 +1802,7 @@
       </tr>
     `).join('');
 
-    $('customExercisePicker').innerHTML = hData.exercices.map((ex) => `
-      <label class="picker-chip">
-        <input type="checkbox" value="${esc(ex.id)}" />
-        <span>${esc(ex.nom)} ${ex.impact === 'faible' ? '🟢' : ''}</span>
-      </label>
-    `).join('');
+    renderCustomExercisePicker();
 
     ['hiitFilterLevel', 'hiitFilterEquip', 'hiitFilterGoal', 'hiitNoJumpOnly'].forEach((id) => {
       $(id).addEventListener('change', renderHiitCatalog);
@@ -1310,15 +1830,18 @@
 
     $('formCustomHiit').addEventListener('submit', (e) => {
       e.preventDefault();
-      const selectedIds = Array.from($('customExercisePicker').querySelectorAll('input:checked')).map((i) => i.value);
-      if (!selectedIds.length) {
+      if (!hiit.customSelectedOrder.length) {
         showToast('Sélectionnez au moins 1 exercice.');
         return;
       }
-      const work = Number($('customHiitWork').value) || 40;
-      const rest = Number($('customHiitRest').value) || 20;
-      const rounds = Number($('customHiitRounds').value) || 4;
-      const dureeMin = Math.max(1, Math.round((selectedIds.length * (work + rest) * rounds) / 60));
+      const selectedIds = [...hiit.customSelectedOrder];
+      const fmt = $('customHiitFormat').value;
+      const work = fmt === 'emom' ? 60 : (Number($('customHiitWork').value) || 40);
+      const rest = fmt === 'emom' || fmt === 'amrap' ? 0 : (Number($('customHiitRest').value) || 20);
+      const roundsOrMin = Number($('customHiitRounds').value) || 4;
+      const dureeMin = fmt === 'amrap'
+        ? roundsOrMin
+        : Math.max(1, Math.round((selectedIds.length * (work + rest) * roundsOrMin) / 60));
 
       const wod = {
         id: uid('wod'),
@@ -1326,30 +1849,49 @@
         nom: $('customHiitName').value.trim(),
         niveau: getActiveProfile()?.level || 'intermediaire',
         dureeMin,
-        formatId: 'custom',
+        formatId: fmt,
         materiel: ['poids_corps'],
         impact: selectedIds.every((id) => getExerciseById(id)?.impact === 'faible') ? 'faible' : 'modere',
         objectif: 'remise_en_forme',
-        tours: rounds,
+        tours: fmt === 'amrap' ? 1 : roundsOrMin,
         travailSec: work,
         reposSec: rest,
         exercicesIds: selectedIds,
-        description: `Séance personnalisée : ${rounds} tours × ${selectedIds.length} exercices (${work}s / ${rest}s).`
+        description: fmt === 'amrap'
+          ? `AMRAP ${dureeMin} min • ${selectedIds.length} exercices en boucle continue.`
+          : (fmt === 'emom'
+            ? `EMOM ${dureeMin} min • ${selectedIds.length} exercices en rotation minute par minute.`
+            : `Séance personnalisée : ${roundsOrMin} tours × ${selectedIds.length} exercices (${work}s / ${rest}s).`)
       };
 
       const profile = getActiveProfile();
       profile.customHiits.unshift(wod);
       saveState();
+      hiit.customSelectedOrder = [];
       $('formCustomHiit').reset();
+      renderCustomExercisePicker();
       $('hiitCustomBuilderCard').hidden = true;
       renderHiitCatalog();
       showToast(`Séance « ${wod.nom} » sauvegardée !`);
     });
 
-    // Contrôles du Timer HIIT
     $('btnHiitPlayPause').addEventListener('click', toggleHiitPause);
     $('btnHiitSkip').addEventListener('click', skipHiitStep);
     $('btnHiitStop').addEventListener('click', stopHiitTimer);
+
+    $('btnHiitAmrapPlusRound').addEventListener('click', () => {
+      if (!hiit.running || hiit.mode !== 'amrap') return;
+      hiit.amrapRounds += 1;
+      $('hiitAmrapRoundsCount').textContent = hiit.amrapRounds;
+      window.AudioEngine.beepLap();
+    });
+
+    $('btnHiitEmomDone').addEventListener('click', () => {
+      if (!hiit.running || hiit.mode !== 'emom' || hiit.phase !== 'work') return;
+      hiit.phase = 'emomRest';
+      window.AudioEngine.beepRest('Repos restant');
+      updateHiitTimerUI();
+    });
 
     $('hiitLiveVariants').querySelectorAll('.var-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1363,8 +1905,65 @@
     renderHiitCatalog();
   }
 
+  function renderCustomExercisePicker() {
+    const el = $('customExercisePicker');
+    el.innerHTML = DB.hiit.exercices.map((ex) => {
+      const idx = hiit.customSelectedOrder.indexOf(ex.id);
+      const checked = idx !== -1;
+      return `
+        <label class="picker-chip">
+          <input type="checkbox" value="${esc(ex.id)}" ${checked ? 'checked' : ''} />
+          <span>${esc(ex.nom)} ${ex.impact === 'faible' ? '🟢' : ''}</span>
+          ${checked ? `<span class="order-badge">${idx + 1}</span>` : ''}
+        </label>
+      `;
+    }).join('');
+
+    $('customOrderSummary').textContent = `${hiit.customSelectedOrder.length} sélectionné(s)`;
+
+    el.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const id = cb.value;
+        if (cb.checked) {
+          if (!hiit.customSelectedOrder.includes(id)) hiit.customSelectedOrder.push(id);
+        } else {
+          hiit.customSelectedOrder = hiit.customSelectedOrder.filter((x) => x !== id);
+        }
+        renderCustomExercisePicker();
+      });
+    });
+  }
+
   function getExerciseById(id) {
     return DB.hiit.exercices.find((e) => e.id === id);
+  }
+
+  /** Sélection équilibrée en alternant les catégories musculaires (évite 2 exos identiques à la suite) */
+  function pickBalancedExercises(pool, count) {
+    const byCat = {};
+    for (const ex of pool) {
+      if (!byCat[ex.categorie]) byCat[ex.categorie] = [];
+      byCat[ex.categorie].push(ex);
+    }
+    Object.values(byCat).forEach((arr) => arr.sort(() => Math.random() - 0.5));
+    const catOrder = ['jambes', 'haut_poussee', 'cardio', 'haut_tirage', 'gainage', 'caserne']
+      .filter((c) => byCat[c] && byCat[c].length);
+
+    const chosen = [];
+    let guard = 0;
+    while (chosen.length < count && guard < 40) {
+      guard++;
+      let pickedAny = false;
+      for (const cat of catOrder) {
+        if (chosen.length >= count) break;
+        if (byCat[cat].length) {
+          chosen.push(byCat[cat].shift());
+          pickedAny = true;
+        }
+      }
+      if (!pickedAny) break;
+    }
+    return chosen;
   }
 
   function generateHiitWorkout() {
@@ -1391,7 +1990,6 @@
       return okImpact && okEquip && okLevel && okGoal;
     });
 
-    // Fallback progressif si les filtres combinés sont trop restrictifs
     if (pool.length < 4) {
       pool = DB.hiit.exercices.filter((ex) => {
         const okImpact = !noJump || ex.impact === 'faible';
@@ -1400,30 +1998,39 @@
       });
     }
 
-    // Mélange équilibré par catégories pour alterner les groupes musculaires
-    const shuffled = [...pool].sort(() => Math.random() - 0.5);
     const exCount = durationMin <= 12 ? 4 : durationMin <= 22 ? 5 : 6;
-    const chosen = shuffled.slice(0, Math.min(exCount, shuffled.length));
+    const chosen = pickBalancedExercises(pool, Math.min(exCount, pool.length));
 
-    const cycleSec = Math.max(20, fmt.travailSec + fmt.reposSec);
-    const totalTargetSec = durationMin * 60;
-    const rounds = Math.max(2, Math.min(10, Math.round(totalTargetSec / (chosen.length * cycleSec))));
+    const isAmrap = fmt.id === 'amrap';
+    const isEmom = fmt.id === 'emom';
+    const workSec = isEmom ? 60 : fmt.travailSec;
+    const restSec = (isAmrap || isEmom) ? 0 : fmt.reposSec;
+    const cycleSec = Math.max(20, workSec + restSec);
+    const rounds = isAmrap
+      ? 1
+      : Math.max(2, Math.min(12, Math.round((durationMin * 60) / (chosen.length * cycleSec))));
 
+    const actualMin = isAmrap ? durationMin : Math.round((chosen.length * cycleSec * rounds) / 60);
     const levelLabel = DB.programmes.niveaux[level]?.label || level;
+
     hiit.generatedWorkout = {
       id: uid('gen'),
       nom: `HIIT ${fmt.nom} — ${levelLabel}`,
       niveau: level,
-      dureeMin: Math.round((chosen.length * cycleSec * rounds) / 60),
+      dureeMin: actualMin,
       formatId: fmt.id,
       materiel: allowedEquip,
       impact: noJump ? 'faible' : 'modere',
       objectif: goal,
       tours: rounds,
-      travailSec: fmt.travailSec,
-      reposSec: fmt.reposSec,
+      travailSec: workSec,
+      reposSec: restSec,
       exercicesIds: chosen.map((e) => e.id),
-      description: `${rounds} tours × ${chosen.length} exercices (${fmt.travailSec}s effort / ${fmt.reposSec}s repos)${noJump ? ' • 100 % sans sauts' : ''}.`
+      description: isAmrap
+        ? `AMRAP ${actualMin} min en continu • ${chosen.length} exercices alternés${noJump ? ' • 100 % sans sauts' : ''}.`
+        : (isEmom
+          ? `EMOM ${actualMin} min (${rounds} tours × ${chosen.length} min) • 10–15 reps/min puis repos restant.`
+          : `${rounds} tours × ${chosen.length} exercices (${workSec}s effort / ${restSec}s repos)${noJump ? ' • 100 % sans sauts' : ''}.`)
     };
 
     renderHiitPreview(hiit.generatedWorkout);
@@ -1528,6 +2135,7 @@
 
     grid.querySelectorAll('[data-del-wod]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (!window.confirm('Supprimer cette séance HIIT personnalisée ?')) return;
         profile.customHiits = profile.customHiits.filter((w) => w.id !== btn.dataset.delWod);
         saveState();
         renderHiitCatalog();
@@ -1540,11 +2148,13 @@
     window.AudioEngine.unlock();
     clearInterval(hiit.timerId);
     hiit.activeWorkout = wod;
+    hiit.mode = wod.formatId === 'amrap' ? 'amrap' : (wod.formatId === 'emom' ? 'emom' : 'circuit');
     hiit.running = true;
     hiit.paused = false;
     hiit.phase = 'prep';
     hiit.roundIdx = 0;
     hiit.exIdx = 0;
+    hiit.amrapRounds = 0;
     hiit.phaseDurationSec = 5;
     hiit.remainingSec = 5;
     hiit.lastTickMs = performance.now();
@@ -1552,7 +2162,9 @@
 
     $('hiitTimerCard').hidden = false;
     $('btnHiitPlayPause').textContent = '⏸ Pause';
+    $('hiitAmrapRoundsCount').textContent = '0';
     $('hiitTimerCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    acquireWakeLock();
     updateHiitTimerUI();
     window.AudioEngine.beepCountdown(3);
 
@@ -1562,7 +2174,7 @@
   function tickHiitTimer() {
     if (!hiit.running || hiit.paused) return;
     const now = performance.now();
-    const dt = (now - hiit.lastTickMs) / 1000;
+    const dt = Math.max(0, (now - hiit.lastTickMs) / 1000);
     hiit.lastTickMs = now;
     hiit.remainingSec -= dt;
 
@@ -1583,6 +2195,35 @@
     const wod = hiit.activeWorkout;
     hiit.lastCountdownSpoken = null;
 
+    if (hiit.mode === 'amrap') {
+      if (hiit.phase === 'prep') {
+        hiit.phase = 'work';
+        hiit.phaseDurationSec = wod.dureeMin * 60;
+        hiit.remainingSec = wod.dureeMin * 60;
+        window.AudioEngine.beepGo(`Départ AMRAP ${wod.dureeMin} minutes`);
+        updateHiitTimerUI();
+        return;
+      }
+      completeHiitWorkout();
+      return;
+    }
+
+    if (hiit.mode === 'emom') {
+      if (hiit.phase === 'prep') {
+        hiit.phase = 'work';
+        hiit.phaseDurationSec = 60;
+        hiit.remainingSec = 60;
+        const ex = getExerciseById(wod.exercicesIds[hiit.exIdx]);
+        window.AudioEngine.beepGo(ex ? ex.nom : 'Minute 1');
+        updateHiitTimerUI();
+        return;
+      }
+      moveToNextHiitExercise(60);
+      updateHiitTimerUI();
+      return;
+    }
+
+    // Mode Circuit / Tabata / SIT
     if (hiit.phase === 'prep') {
       hiit.phase = 'work';
       hiit.phaseDurationSec = wod.travailSec;
@@ -1602,15 +2243,15 @@
         hiit.remainingSec = wod.reposSec;
         window.AudioEngine.beepRest('Repos');
       } else {
-        moveToNextHiitExercise();
+        moveToNextHiitExercise(wod.travailSec);
       }
     } else if (hiit.phase === 'rest') {
-      moveToNextHiitExercise();
+      moveToNextHiitExercise(wod.travailSec);
     }
     updateHiitTimerUI();
   }
 
-  function moveToNextHiitExercise() {
+  function moveToNextHiitExercise(durationSec) {
     const wod = hiit.activeWorkout;
     hiit.exIdx += 1;
     if (hiit.exIdx >= wod.exercicesIds.length) {
@@ -1622,8 +2263,8 @@
       return;
     }
     hiit.phase = 'work';
-    hiit.phaseDurationSec = wod.travailSec;
-    hiit.remainingSec = wod.travailSec;
+    hiit.phaseDurationSec = durationSec;
+    hiit.remainingSec = durationSec;
     const ex = getExerciseById(wod.exercicesIds[hiit.exIdx]);
     window.AudioEngine.beepGo(ex ? ex.nom : 'Effort');
   }
@@ -1636,9 +2277,7 @@
     const mode = hiit.variantChoice[exId] || 'standard';
 
     $('hiitActiveTitle').textContent = wod.nom;
-    $('hiitRoundIndicator').textContent = `Tour ${hiit.roundIdx + 1} / ${wod.tours} • Exo ${hiit.exIdx + 1}/${wod.exercicesIds.length}`;
     $('hiitClock').textContent = formatClock(Math.ceil(hiit.remainingSec));
-
     const pct = Math.max(0, Math.min(100, ((hiit.phaseDurationSec - hiit.remainingSec) / Math.max(1, hiit.phaseDurationSec)) * 100));
     $('hiitProgressBar').style.width = `${pct.toFixed(1)}%`;
 
@@ -1646,21 +2285,45 @@
     const box = $('hiitGiantBox');
     box.classList.remove('phase-work', 'phase-rest');
 
+    const isAmrap = hiit.mode === 'amrap';
+    const isEmom = hiit.mode === 'emom';
+
+    $('hiitAmrapPanel').hidden = !(isAmrap && hiit.phase === 'work');
+    $('hiitEmomPanel').hidden = !(isEmom && hiit.phase === 'work');
+    $('hiitLiveVariants').hidden = isAmrap;
+    $('hiitNextUp').hidden = isAmrap;
+
     if (hiit.phase === 'prep') {
       badge.className = 'badge badge-amber';
       badge.textContent = 'PRÉPARATION';
     } else if (hiit.phase === 'work') {
       badge.className = 'badge badge-red';
-      badge.textContent = 'EFFORT';
+      badge.textContent = isAmrap ? 'AMRAP EN COURS' : (isEmom ? 'EMOM — FAITES VOS REPS' : 'EFFORT');
       box.classList.add('phase-work');
     } else {
       badge.className = 'badge badge-emerald';
-      badge.textContent = 'RÉCUPÉRATION';
+      badge.textContent = isEmom ? 'EMOM — REPOS RESTANT' : 'RÉCUPÉRATION';
       box.classList.add('phase-rest');
     }
 
+    if (isAmrap) {
+      $('hiitRoundIndicator').textContent = `AMRAP ${wod.dureeMin} min • ${hiit.amrapRounds} tour(s)`;
+      $('hiitCurrentExName').textContent = 'Enchaînez le circuit en boucle';
+      $('hiitCurrentExCue').textContent = 'Complétez les exercices ci-dessous puis appuyez sur « +1 Tour complété ».';
+      const repSuggestion = wod.niveau === 'debutant' ? '8–10 reps' : (wod.niveau === 'expert' ? '15–20 reps' : '10–15 reps');
+      $('hiitAmrapExList').innerHTML = wod.exercicesIds.map((id, i) => {
+        const item = getExerciseById(id);
+        return item ? `<div class="amrap-item"><strong>${i + 1}. ${esc(item.nom)}</strong> — ${repSuggestion} <div class="history-sub">Facile : ${esc(item.varianteFacile)}</div></div>` : '';
+      }).join('');
+      return;
+    }
+
+    $('hiitRoundIndicator').textContent = `Tour ${hiit.roundIdx + 1} / ${wod.tours} • Exo ${hiit.exIdx + 1}/${wod.exercicesIds.length}`;
+
     if (ex) {
-      $('hiitCurrentExName').textContent = hiit.phase === 'rest' ? 'Récupération active / souffle' : ex.nom;
+      $('hiitCurrentExName').textContent = (hiit.phase === 'rest' || hiit.phase === 'emomRest')
+        ? 'Récupération active / souffle'
+        : ex.nom;
       const cue = mode === 'facile' ? `Version facile : ${ex.varianteFacile}` : (mode === 'difficile' ? `Version avancée : ${ex.varianteDifficile}` : ex.consigne);
       $('hiitCurrentExCue').textContent = cue;
     }
@@ -1669,7 +2332,6 @@
       b.classList.toggle('active', b.dataset.var === mode);
     });
 
-    // Prévisualisation suivant
     let nextExIdx = hiit.exIdx + 1;
     let nextRound = hiit.roundIdx;
     if (hiit.phase === 'prep') {
@@ -1691,6 +2353,8 @@
     hiit.paused = !hiit.paused;
     hiit.lastTickMs = performance.now();
     $('btnHiitPlayPause').textContent = hiit.paused ? '▶ Reprendre' : '⏸ Pause';
+    if (!hiit.paused) acquireWakeLock();
+    else releaseWakeLockIfIdle();
   }
 
   function skipHiitStep() {
@@ -1700,23 +2364,28 @@
 
   function stopHiitTimer() {
     clearInterval(hiit.timerId);
+    hiit.timerId = null;
     hiit.running = false;
     hiit.activeWorkout = null;
     $('hiitTimerCard').hidden = true;
+    releaseWakeLockIfIdle();
   }
 
   function completeHiitWorkout() {
     const wod = hiit.activeWorkout;
+    const amrapRounds = hiit.amrapRounds;
+    const mode = hiit.mode;
     stopHiitTimer();
     window.AudioEngine.beepFinish('Séance HIIT terminée, bravo !');
     openRpeModal(`Séance HIIT terminée : ${wod.nom}`, (rpe, note) => {
       const profile = getActiveProfile();
+      const extra = mode === 'amrap' ? `${amrapRounds} tours AMRAP` : `${wod.tours} tours`;
       addHistoryEntry(profile, {
         type: 'hiit',
         value: wod.dureeMin,
         rpe,
         title: `HIIT — ${wod.nom}`,
-        summary: `${wod.dureeMin} min • ${wod.tours} tours • RPE ${rpe}/10${note ? ` • ${note}` : ''}`
+        summary: `${wod.dureeMin} min • ${extra} • RPE ${rpe}/10${note ? ` • ${note}` : ''}`
       });
       showToast(`Séance HIIT enregistrée (RPE ${rpe}/10) !`);
     });
@@ -1746,12 +2415,14 @@
       </div>
     `).join('');
 
-    const nat = DB.epreuves.natation;
+    const natInfo = DB.epreuves.natation;
     $('guidesNatationCard').innerHTML = `
-      <h3>🏊 ${esc(nat.nom)}</h3>
-      <p style="margin:8px 0 4px;">Seuil officiel SPP : <strong>≤ ${nat.seuilHommeSec} s (Homme)</strong> / <strong>≤ ${nat.seuilFemmeSec} s (Femme)</strong> — <span class="badge badge-red">Éliminatoire</span></p>
-      <p class="muted">${esc(nat.conseil)}</p>
+      <h3>🏊 ${esc(natInfo.nom)}</h3>
+      <p style="margin:8px 0 4px;">Seuil officiel SPP : <strong>≤ ${natInfo.seuilHommeSec} s (Homme)</strong> / <strong>≤ ${natInfo.seuilFemmeSec} s (Femme)</strong> — <span class="badge badge-red">Éliminatoire</span></p>
+      <p class="muted">${esc(natInfo.conseil)}</p>
+      <button type="button" class="btn btn-sm btn-secondary" style="margin-top:10px;" id="btnGuideOpenNat">Ouvrir le chrono 50 m</button>
     `;
+    $('btnGuideOpenNat').addEventListener('click', () => navigateTo('epreuves', 'natation'));
   }
 
   /* ==================== PROFILS & IMPORT / EXPORT JSON ==================== */
@@ -1765,7 +2436,7 @@
       const existing = editId ? state.profiles.find((p) => p.id === editId) : null;
       const prof = existing || createDefaultProfile();
 
-      prof.name = $('profName').value.trim() || 'Sportif';
+      prof.name = $('profName').value.trim() || 'Prépa';
       prof.age = Number($('profAge').value) || 25;
       prof.sex = $('profSex').value;
       prof.level = $('profLevel').value;
@@ -1872,9 +2543,10 @@
     el.querySelectorAll('[data-del-prof]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (state.profiles.length <= 1) return;
-        const id = btn.dataset.delProf;
-        state.profiles = state.profiles.filter((x) => x.id !== id);
-        if (state.activeProfileId === id) {
+        const target = state.profiles.find((x) => x.id === btn.dataset.delProf);
+        if (!window.confirm(`Supprimer définitivement le profil « ${target?.name || ''} » et son historique ?`)) return;
+        state.profiles = state.profiles.filter((x) => x.id !== btn.dataset.delProf);
+        if (state.activeProfileId === btn.dataset.delProf) {
           state.activeProfileId = state.profiles[0].id;
         }
         saveState();
@@ -1962,7 +2634,7 @@
     $('rpeModal').hidden = false;
   }
 
-  /* ==================== BOOTSTRAP ==================== */
+  /* ==================== BOOTSTRAP & SERVICE WORKER ==================== */
   async function loadKnowledgeBases() {
     const [epreuves, hiitData, programmes] = await Promise.all([
       fetch('./data/epreuves.json').then((r) => r.json()),
@@ -1975,11 +2647,30 @@
   }
 
   function registerServiceWorker() {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch((err) => {
-        console.warn('Service Worker non enregistré :', err);
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      if (reg.waiting) {
+        waitingWorker = reg.waiting;
+        $('swUpdateBanner').hidden = false;
+      }
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+            waitingWorker = nw;
+            $('swUpdateBanner').hidden = false;
+          }
+        });
       });
-    }
+    }).catch((err) => {
+      console.warn('Service Worker non enregistré :', err);
+    });
+
+    $('btnSwReload').addEventListener('click', () => {
+      if (waitingWorker) waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+      window.location.reload();
+    });
   }
 
   function bindGlobalEvents() {
@@ -2020,6 +2711,7 @@
     });
 
     $('historyFilter').addEventListener('change', () => renderHistoryList(getActiveProfile()));
+    $('chartTracFilter').addEventListener('change', () => renderAllCharts(getActiveProfile()));
 
     $('btnResetWeek').addEventListener('click', () => {
       const profile = getActiveProfile();
@@ -2028,8 +2720,14 @@
         completed: {}
       };
       saveState();
-      renderWeeklyPlan(profile);
+      renderWeeklyPlan(profile, getPeriodizationPhase(profile.examDate));
       showToast('Nouvelle semaine initialisée !');
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && anyTimerActive()) {
+        acquireWakeLock();
+      }
     });
 
     window.addEventListener('online', updateOnlineStatus);
@@ -2056,6 +2754,7 @@
     initTractionsUI();
     initGainageUI();
     initParcoursUI();
+    initNatationUI();
     initHiitUI();
     initProfilesUI();
     renderGuides();

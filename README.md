@@ -7,13 +7,14 @@ Application Web Progressive (**PWA**) 100 % hors ligne, mobile-first et sans bac
 ## ✨ Fonctionnalités principales
 
 - **Multi-profils & tous niveaux** (`Reprise / Débutant`, `Intermédiaire`, `Confirmé`, `Expert`) avec statuts optionnels (`Grand public`, `JSP`, `SPV`, `SPP`), objectifs cibles, date d'épreuve (compte à rebours `J-XX`) et **import/export JSON**.
-- **Simulateur Luc Léger (Web Audio API)** : bips synthétisés hors ligne (zéro MP3 externe), annonces vocales optionnelles, mode **Test officiel** (paliers 0→20, 20 m, zone de tolérance 1 m) ou **Découverte / Ciblé**, calcul automatique de la **VMA estimée**, du **VO2max** et de la **note officielle SPP /20 (Homme/Femme)**.
+- **Simulateur Luc Léger & Fractionné VMA (Web Audio API + Wake Lock)** : bips synthétisés hors ligne (zéro MP3 externe), annonces vocales optionnelles, mode **Test officiel** (paliers 0→20, 20 m, zone de tolérance 1 m), **Découverte / Ciblé** et **Fractionné VMA** (`15/15`, `30/30`, `30/15`, `20/10` avec calcul automatique de la distance terrain). Calcul exact de la **VMA estimée**, du **VO2max (Léger & Lambert)** et de la **note officielle SPP /20 (Homme/Femme)**.
 - **Épreuves complémentaires** :
-  - **Tractions / Tirages** : 6 variantes progressives (suspension, australiennes, élastique, excentriques, strictes, lestées), compteur tactile géant `+1`, minuteur de repos intégré, RM & volume sur 7 jours.
-  - **Gainage & Chaise (Killy)** : chronomètre avec bips paliers (15 s / 30 s / 60 s), variantes (genoux, classique, latéral, Killy 90°, Bird-Dog McGill, Sorensen, Shirado, lesté) et auto-évaluation posturale.
-  - **Parcours d'habileté / Parcours de Robustesse SPP** : chronomètre grand format avec bouton **Tours / Checkpoints (laps)**, ateliers personnalisables, pénalités rapides (`+5 s`, `+10 s`, `+15 s`) et temps final net comparé au PR.
-- **Générateur & Timer HIIT multi-niveaux** : filtres par niveau, durée (10–45 min), matériel, objectif et option **Sans sauts / Faible impact**. Variantes **Plus facile / Standard / Plus difficile** modifiables à la volée pendant le chrono, plus créateur de séances personnalisées.
-- **Tableau de bord & Planification** : plan hebdomadaire équilibré calibré sur le niveau, validation avec **RPE (1 à 10)**, **4 graphiques SVG natifs** (100 % hors ligne) et guides d'échauffement / prévention des blessures.
+  - **Tractions / Tirages** : 6 variantes progressives (suspension, australiennes, élastique, excentriques, strictes, lestées), compteur tactile géant `+1`, minuteur de repos intégré, calibrage automatique GTG/EMOM, filtre de courbe par variante & volume sur 7 jours.
+  - **Gainage & Chaise (Killy)** : chronomètre anti-veille avec bips paliers (15 s / 30 s / 60 s), variantes (genoux, classique, latéral, Killy 90°, Bird-Dog McGill, Sorensen, Shirado, lesté) et auto-évaluation posturale.
+  - **Parcours d'habileté / Parcours de Robustesse SPP** : chronomètre grand format avec bouton **Tours / Checkpoints (laps)**, ateliers personnalisables, pénalités rapides (`+5 s`, `+10 s`, `+15 s`), alerte temps limite (4 min H / 5 min 30 F), score officiel /20 et comparaison au PR.
+  - **Natation 50 m nage libre** : chronomètre et saisie manuelle avec validation immédiate contre le seuil éliminatoire SPP (`≤ 50 s H` / `≤ 60 s F`).
+- **Générateur & Timer HIIT multi-niveaux** : filtres par niveau, durée (10–45 min), matériel, objectif et option **Sans sauts / Faible impact**. Alternance musculaire intelligente, vrais modes **AMRAP** (`+1 Tour`), **EMOM** (`Reps terminées → repos restant`), **Tabata / Circuits**, variantes **Plus facile / Standard / Plus difficile** modifiables à la volée, et créateur personnalisé respectant l'ordre de sélection.
+- **Tableau de bord & Planification** : zones FC **Gellish**, périodisation automatique selon `J-XX` (*Fondation → Développement → Spécifique → Affûtage*), adaptation automatique **JSP / < 18 ans**, validation **RPE (1 à 10)**, **4 graphiques SVG natifs** (100 % hors ligne) et raccourcis d'échauffement terrain.
 
 ---
 
