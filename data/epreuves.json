@@ -1,0 +1,284 @@
+{
+  "meta": {
+    "version": "1.0.0",
+    "sources": [
+      "Réussite Concours Sapeur-pompier professionnel caporal 2023-2024 (Arrêté du 30 novembre 2020)",
+      "La Nouvelle Bible de la Préparation Physique (Didier Reiss & Dr Pascal Prévost)",
+      "Préparation physique du jeune sportif (Sébastien Ratel)",
+      "Anatomie de la course à pied (Joe Puleo & Patrick Milroy)"
+    ]
+  },
+  "lucLeger": {
+    "nom": "Test Navette 20 m — Luc Léger",
+    "distanceMetres": 20,
+    "zoneToleranceMetres": 1,
+    "dureePalierSec": 60,
+    "noteEliminatoireSPP": 5,
+    "reglesOfficielles": [
+      "Piste délimitée par deux lignes espacées de 20 mètres, avec une zone de tolérance de 1 mètre tracée avant chaque ligne.",
+      "Départ pieds derrière la ligne. Régler la vitesse pour atteindre la ligne au moment exact du bip sonore.",
+      "À chaque extrémité, franchir entièrement la ligne avec au moins un pied au sol avant de repartir.",
+      "Lorsque le signal sonore retentit, au moins une partie du pied doit être entrée dans la zone de tolérance d'1 mètre.",
+      "Fin du test : impossibilité de suivre l'allure (retard hors zone de tolérance au bip), non-franchissement de la ligne ou abandon.",
+      "Concours SPP : 1 seul essai, note sur 20 (toute note inférieure à 5/20 est éliminatoire)."
+    ],
+    "noteVmaPiste": "Les demi-tours répétés tous les 20 m engendrent une fatigue neuromusculaire supplémentaire : la vitesse du dernier palier validé en navette correspond généralement à une VMA piste continue (type VAMEVAL) supérieure d'environ +1,0 km/h.",
+    "paliers": [
+      { "palier": 0, "vitesseKmh": 8.0, "tempsNavetteSec": 9.0, "nbNavettes": 7, "vmaPisteKmh": 9.0, "vo2maxEstime": 20.6 },
+      { "palier": 1, "vitesseKmh": 8.5, "tempsNavetteSec": 8.47, "nbNavettes": 7, "vmaPisteKmh": 9.5, "vo2maxEstime": 23.6 },
+      { "palier": 2, "vitesseKmh": 9.0, "tempsNavetteSec": 8.0, "nbNavettes": 8, "vmaPisteKmh": 10.0, "vo2maxEstime": 26.6 },
+      { "palier": 3, "vitesseKmh": 9.5, "tempsNavetteSec": 7.58, "nbNavettes": 8, "vmaPisteKmh": 10.5, "vo2maxEstime": 29.6 },
+      { "palier": 4, "vitesseKmh": 10.0, "tempsNavetteSec": 7.2, "nbNavettes": 8, "vmaPisteKmh": 11.0, "vo2maxEstime": 32.6 },
+      { "palier": 5, "vitesseKmh": 10.5, "tempsNavetteSec": 6.86, "nbNavettes": 9, "vmaPisteKmh": 11.5, "vo2maxEstime": 35.6 },
+      { "palier": 6, "vitesseKmh": 11.0, "tempsNavetteSec": 6.55, "nbNavettes": 9, "vmaPisteKmh": 12.0, "vo2maxEstime": 38.6 },
+      { "palier": 7, "vitesseKmh": 11.5, "tempsNavetteSec": 6.26, "nbNavettes": 10, "vmaPisteKmh": 12.5, "vo2maxEstime": 41.6 },
+      { "palier": 8, "vitesseKmh": 12.0, "tempsNavetteSec": 6.0, "nbNavettes": 10, "vmaPisteKmh": 13.0, "vo2maxEstime": 44.6 },
+      { "palier": 9, "vitesseKmh": 12.5, "tempsNavetteSec": 5.76, "nbNavettes": 10, "vmaPisteKmh": 13.5, "vo2maxEstime": 47.6 },
+      { "palier": 10, "vitesseKmh": 13.0, "tempsNavetteSec": 5.54, "nbNavettes": 11, "vmaPisteKmh": 14.0, "vo2maxEstime": 50.6 },
+      { "palier": 11, "vitesseKmh": 13.5, "tempsNavetteSec": 5.33, "nbNavettes": 11, "vmaPisteKmh": 14.5, "vo2maxEstime": 53.6 },
+      { "palier": 12, "vitesseKmh": 14.0, "tempsNavetteSec": 5.14, "nbNavettes": 12, "vmaPisteKmh": 15.0, "vo2maxEstime": 56.6 },
+      { "palier": 13, "vitesseKmh": 14.5, "tempsNavetteSec": 4.97, "nbNavettes": 12, "vmaPisteKmh": 15.5, "vo2maxEstime": 59.6 },
+      { "palier": 14, "vitesseKmh": 15.0, "tempsNavetteSec": 4.8, "nbNavettes": 13, "vmaPisteKmh": 16.0, "vo2maxEstime": 62.6 },
+      { "palier": 15, "vitesseKmh": 15.5, "tempsNavetteSec": 4.65, "nbNavettes": 13, "vmaPisteKmh": 16.5, "vo2maxEstime": 65.6 },
+      { "palier": 16, "vitesseKmh": 16.0, "tempsNavetteSec": 4.5, "nbNavettes": 13, "vmaPisteKmh": 17.0, "vo2maxEstime": 68.6 },
+      { "palier": 17, "vitesseKmh": 16.5, "tempsNavetteSec": 4.36, "nbNavettes": 14, "vmaPisteKmh": 17.5, "vo2maxEstime": 71.6 },
+      { "palier": 18, "vitesseKmh": 17.0, "tempsNavetteSec": 4.24, "nbNavettes": 14, "vmaPisteKmh": 18.0, "vo2maxEstime": 74.6 },
+      { "palier": 19, "vitesseKmh": 17.5, "tempsNavetteSec": 4.11, "nbNavettes": 15, "vmaPisteKmh": 18.5, "vo2maxEstime": 77.6 },
+      { "palier": 20, "vitesseKmh": 18.0, "tempsNavetteSec": 4.0, "nbNavettes": 15, "vmaPisteKmh": 19.0, "vo2maxEstime": 80.6 }
+    ],
+    "baremeSPP": [
+      { "note": 20, "hommeLabel": "14P", "hommeVal": 14.0, "femmeLabel": "11P", "femmeVal": 11.0 },
+      { "note": 19, "hommeLabel": "13P45", "hommeVal": 13.75, "femmeLabel": "10P45", "femmeVal": 10.75 },
+      { "note": 18, "hommeLabel": "13P30", "hommeVal": 13.5, "femmeLabel": "10P30", "femmeVal": 10.5 },
+      { "note": 17, "hommeLabel": "13P15", "hommeVal": 13.25, "femmeLabel": "10P15", "femmeVal": 10.25 },
+      { "note": 16, "hommeLabel": "13P", "hommeVal": 13.0, "femmeLabel": "10P", "femmeVal": 10.0 },
+      { "note": 15, "hommeLabel": "12P45", "hommeVal": 12.75, "femmeLabel": "9P45", "femmeVal": 9.75 },
+      { "note": 14, "hommeLabel": "12P30", "hommeVal": 12.5, "femmeLabel": "9P30", "femmeVal": 9.5 },
+      { "note": 13, "hommeLabel": "12P15", "hommeVal": 12.25, "femmeLabel": "9P15", "femmeVal": 9.25 },
+      { "note": 12, "hommeLabel": "12P", "hommeVal": 12.0, "femmeLabel": "9P", "femmeVal": 9.0 },
+      { "note": 11, "hommeLabel": "11P30", "hommeVal": 11.5, "femmeLabel": "8P45", "femmeVal": 8.75 },
+      { "note": 10, "hommeLabel": "11P", "hommeVal": 11.0, "femmeLabel": "8P30", "femmeVal": 8.5 },
+      { "note": 9, "hommeLabel": "10P30", "hommeVal": 10.5, "femmeLabel": "8P", "femmeVal": 8.0 },
+      { "note": 8, "hommeLabel": "10P", "hommeVal": 10.0, "femmeLabel": "7P30", "femmeVal": 7.5 },
+      { "note": 7, "hommeLabel": "9P30", "hommeVal": 9.5, "femmeLabel": "7P", "femmeVal": 7.0 },
+      { "note": 6, "hommeLabel": "9P", "hommeVal": 9.0, "femmeLabel": "6P30", "femmeVal": 6.5 },
+      { "note": 5, "hommeLabel": "8P30", "hommeVal": 8.5, "femmeLabel": "6P", "femmeVal": 6.0 },
+      { "note": 4, "hommeLabel": "8P", "hommeVal": 8.0, "femmeLabel": "5P30", "femmeVal": 5.5 },
+      { "note": 3, "hommeLabel": "7P30", "hommeVal": 7.5, "femmeLabel": "5P", "femmeVal": 5.0 },
+      { "note": 2, "hommeLabel": "7P", "hommeVal": 7.0, "femmeLabel": "4P30", "femmeVal": 4.5 },
+      { "note": 1, "hommeLabel": "6P30", "hommeVal": 6.5, "femmeLabel": "4P", "femmeVal": 4.0 },
+      { "note": 0, "hommeLabel": "6P", "hommeVal": 6.0, "femmeLabel": "3P30", "femmeVal": 3.5 }
+    ]
+  },
+  "tractions": {
+    "nom": "Tractions & Tirages progressifs",
+    "reposRecommandeSec": {
+      "debutant": 120,
+      "intermediaire": 90,
+      "confirme": 90,
+      "expert": 120
+    },
+    "variantes": [
+      {
+        "id": "suspension",
+        "nom": "Suspension active (Dead Hang / Maintien)",
+        "niveau": "debutant",
+        "unite": "sec",
+        "consigne": "Saisissez la barre en pronation, épaules légèrement abaissées (actives), gainage serré. Maintenez 15 à 45 s. Prépare la préhension et l'étape 1 du parcours SPP.",
+        "progression": "Passez aux tractions australiennes dès que vous tenez 3 × 30 s confortablement."
+      },
+      {
+        "id": "australiennes",
+        "nom": "Tractions australiennes (tirage horizontal)",
+        "niveau": "debutant",
+        "unite": "reps",
+        "consigne": "Barre basse ou anneaux à hauteur de taille, corps gainé et droit, tirez la poitrine vers la barre en serrant les omoplates. Plus le corps est horizontal, plus c'est difficile.",
+        "progression": "Visez 4 × 12 répétitions propres avant d'enchaîner sur les élastiques/excentriques."
+      },
+      {
+        "id": "elastique",
+        "nom": "Tractions assistées (élastique)",
+        "niveau": "debutant",
+        "unite": "reps",
+        "consigne": "Placez un pied ou un genou dans la bande élastique, prise pronation légèrement plus large que les épaules, menton au-dessus de la barre, descente contrôlée bras tendus.",
+        "progression": "Réduisez progressivement la tension de l'élastique dès que vous validez 4 × 8 reps."
+      },
+      {
+        "id": "excentriques",
+        "nom": "Tractions excentriques (négatives 3–5 s)",
+        "niveau": "intermediaire",
+        "unite": "reps",
+        "consigne": "Montez à l'aide d'un banc ou d'une impulsion pour amener le menton au-dessus de la barre, puis freinez la descente lentement sur 3 à 5 secondes jusqu'à l'extension complète.",
+        "progression": "Validez 4 × 5 descentes contrôlées de 5 s pour débloquer vos premières tractions strictes."
+      },
+      {
+        "id": "strictes",
+        "nom": "Tractions strictes (pronation / supination)",
+        "niveau": "confirme",
+        "unite": "reps",
+        "consigne": "Départ bras tendus sans élan (dead hang), tirez en abaissant les omoplates et coudes vers les côtes jusqu'au menton au-dessus de la barre. Zéro balancement des jambes.",
+        "progression": "Au-delà de 12 reps strictes propres, passez au travail lesté ou aux séries explosives."
+      },
+      {
+        "id": "lestees",
+        "nom": "Tractions lestées (gilet / ceinture)",
+        "niveau": "expert",
+        "unite": "reps",
+        "consigne": "Exécution stricte avec charge additionnelle (+5 à +22 kg pour simuler l'ARI). Contrôle total en bas de mouvement pour préserver les coudes et épaules.",
+        "progression": "Travaillez en séries de 3 à 6 reps lourdes (force max) alternées avec du volume au poids du corps."
+      }
+    ],
+    "methodes": [
+      {
+        "nom": "Grease the Groove (GTG)",
+        "description": "Réalisez 4 à 6 séries réparties dans la journée à 50–60 % de votre max, toujours frais, sans jamais aller à l'échec."
+      },
+      {
+        "nom": "Pyramide progressive",
+        "description": "1 – 2 – 3 – 4 – 3 – 2 – 1 reps avec 20 à 45 s de repos entre chaque palier. Excellent pour le volume hebdomadaire."
+      },
+      {
+        "nom": "EMOM 10 minutes",
+        "description": "Chaque minute pendant 10 min, effectuez 30 à 40 % de votre RM (ex : 3 à 6 tractions propres), récupérez le reste de la minute."
+      }
+    ],
+    "objectifsIndicatif": {
+      "debutant": "3 à 5 tractions assistées ou 10 australiennes",
+      "intermediaire": "5 à 10 tractions strictes",
+      "confirme": "12 à 18 tractions strictes",
+      "expert": "20+ strictes ou séries lestées +10/+20 kg"
+    }
+  },
+  "gainage": {
+    "nom": "Gainage fonctionnel & Chaise (Killy)",
+    "paliersBipsSec": [30, 60, 90, 120, 150, 180, 240, 300],
+    "variantes": [
+      {
+        "id": "planche_genoux",
+        "nom": "Planche ventrale sur genoux (Reprise)",
+        "niveau": "debutant",
+        "cibleSec": 45,
+        "consigne": "Appui avant-bras et genoux, bassin en légère rétroversion, fessiers et transverse engagés. Respirez calmement sans creuser le bas du dos."
+      },
+      {
+        "id": "planche_classique",
+        "nom": "Planche ventrale classique (Avant-bras)",
+        "niveau": "intermediaire",
+        "cibleSec": 120,
+        "consigne": "Coudes sous les épaules, corps aligné des chevilles aux épaules, rentrez le nombril et serrez les fessiers. Objectif concours SPP : tendre vers 3 min."
+      },
+      {
+        "id": "planche_laterale",
+        "nom": "Planche latérale (Obliques / McGill)",
+        "niveau": "intermediaire",
+        "cibleSec": 60,
+        "consigne": "Appui sur un avant-bras (genoux fléchis en version facile, jambes tendues en standard), hanches hautes, corps parfaitement aligné. Travailler les deux côtés."
+      },
+      {
+        "id": "killy_chaise",
+        "nom": "Chaise / Test de Killy (Membres inférieurs)",
+        "niveau": "intermediaire",
+        "cibleSec": 120,
+        "consigne": "Dos bien plat contre un mur, pieds largeur du bassin, angle à 90° aux hanches et genoux, bras ballants sans appui sur les cuisses ni le mur (protocole SPP)."
+      },
+      {
+        "id": "bird_dog_mcgill",
+        "nom": "Gainage dynamique 3 appuis / Bird-Dog",
+        "niveau": "confirme",
+        "cibleSec": 90,
+        "consigne": "En planche ou quadrupédie, levez un bras et la jambe opposée sans aucune rotation du bassin. Sollicite multifides, transverse et fessiers (Big 3 de McGill)."
+      },
+      {
+        "id": "planche_instable_lestee",
+        "nom": "Planche instable ou lestée (Gilet / ARI)",
+        "niveau": "expert",
+        "cibleSec": 120,
+        "consigne": "Planche avant-bras sur surface instable (Swiss ball / Bosu) ou avec sac/gilet lesté (+10 à +20 kg). Stoppez immédiatement si le bas du dos s'affaisse."
+      },
+      {
+        "id": "sorensen",
+        "nom": "Test de Sorensen-Biering (Chaîne postérieure)",
+        "niveau": "confirme",
+        "cibleSec": 120,
+        "consigne": "Buste suspendu à l'horizontale en appui ventre/bassin, mains sur les cuisses ou poitrine, tête dans l'axe. Norme sujet sain : 120 s (Reiss & Prévost)."
+      },
+      {
+        "id": "shirado",
+        "nom": "Test de Shirado (Fléchisseurs du tronc)",
+        "niveau": "confirme",
+        "cibleSec": 150,
+        "consigne": "Sur le dos, cuisses verticales, mollets horizontaux, bras croisés, épaules décollées du sol. Norme adulte : 90 à 190 s (moyenne 155 s, Reiss & Prévost)."
+      }
+    ],
+    "criteresPosture": [
+      "Alignement tête – épaules – bassin respecté (sans cambrure lombaire)",
+      "Respiration fluide et contrôlée (pas de blocage prolongé)",
+      "Engagement actif des fessiers et de la sangle abdominale",
+      "Aucune douleur lombaire ou articulaire ressentie"
+    ]
+  },
+  "parcours": {
+    "nom": "Parcours d'Habileté & Parcours de Robustesse SPP",
+    "penalitesTypes": [
+      { "id": "poutre", "label": "Chute / sortie poutre ou banc", "secondes": 5 },
+      { "id": "obstacle", "label": "Obstacle touché ou renversé", "secondes": 5 },
+      { "id": "charge", "label": "Charge posée hors zone 1 m", "secondes": 10 },
+      { "id": "technique", "label": "Faute d'exécution / non validé", "secondes": 5 },
+      { "id": "majeure", "label": "Pénalité majeure / atelier raté", "secondes": 15 }
+    ],
+    "presets": [
+      {
+        "id": "spp_robustesse",
+        "nom": "Parcours de Robustesse SPP Officiel (6 étapes)",
+        "description": "Arrêté du 30/11/2020 — Piste 18 m + zones 1 m, charge dorsale ARI 22 kg. Temps limite : 4 min (H) / 5 min 30 (F). 1 pt par étape 1–5 + 1 pt par 18 m validé à l'étape 6 (max 20 pts).",
+        "tempsLimiteHommeSec": 240,
+        "tempsLimiteFemmeSec": 330,
+        "ateliers": [
+          "Étape 1 : A/R 18 m + suspension & translation barre fixe (2 côtés)",
+          "Étape 2 : Sac 20 kg (1 main) + traversée banc suédois 3 m A/R",
+          "Étape 3 : 2×20 kg (40 kg) — 10 montées/descentes banc + retour 18 m",
+          "Étape 4 : Sac 10 kg — 10 touchés repère 1,60 m / sol",
+          "Étape 5 : Traction corde 40 kg (18 m) + retour sac sous tunnel + retour à vide",
+          "Étape 6 : Navettes 18 m avec 2×20 kg (jusqu'à 15 longueurs)"
+        ]
+      },
+      {
+        "id": "habilete_caserne",
+        "nom": "Parcours d'Habileté / PSSP Caserne",
+        "description": "Circuit d'agilité et motricité terrain pour SPV, JSP et préparation spécifique : équilibre, rampé, franchissement, portage et relance.",
+        "tempsLimiteHommeSec": 180,
+        "tempsLimiteFemmeSec": 210,
+        "ateliers": [
+          "Départ navette 20 m + franchissement haie",
+          "Passage poutre / banc d'équilibre (3–5 m)",
+          "Passage tunnel rampant (3 m, H 65–70 cm)",
+          "Portage charge / sac ou tuyaux (2×20 m)",
+          "Slalom agilité entre 6 plots (changements d'appuis)",
+          "Franchissement obstacle / saut haie + sprint final 20 m"
+        ]
+      },
+      {
+        "id": "reprise_agilite",
+        "nom": "Parcours Découverte / Reprise (Faible impact)",
+        "description": "Parcours progressif sans charge lourde ni saut traumatisant pour travailler coordination, équilibre et cardio en sécurité.",
+        "tempsLimiteHommeSec": 240,
+        "tempsLimiteFemmeSec": 240,
+        "ateliers": [
+          "Marche active ou trottinement 20 m A/R",
+          "Traversée ligne / banc bas en équilibre contrôlé",
+          "Marche de l'ours ou passage sous barre haute",
+          "Portage léger 5–10 kg sur 2×15 m (dos droit)",
+          "Slalom plots en pas chassés contrôlés",
+          "Gainage planche 20 s + retour trottinement"
+        ]
+      }
+    ]
+  },
+  "natation": {
+    "nom": "Natation 50 m nage libre (Repère SPP)",
+    "eliminatoire": true,
+    "seuilHommeSec": 50,
+    "seuilFemmeSec": 60,
+    "conseil": "Épreuve éliminatoire du concours SPP. Commencez par valider 25 m puis 50 m sans arrêt, puis travaillez le départ plongé et la coulée en bassin de 25 ou 50 m."
+  }
+}
