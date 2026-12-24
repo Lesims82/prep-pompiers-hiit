@@ -3,7 +3,7 @@
  * Compatible GitHub Pages (chemins relatifs).
  */
 
-const CACHE_NAME = 'prep-pompiers-hiit-v1.2.0';
+const CACHE_NAME = 'prep-pompiers-hiit-v1.2.1';
 const PRECACHE_ASSETS = [
   './',
   './index.html',

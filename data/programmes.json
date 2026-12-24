@@ -3,7 +3,7 @@
     "version": "1.0.0",
     "sources": [
       "La Nouvelle Bible de la Préparation Physique (Reiss & Prévost)",
-      "Réussite Concours Sapeur-pompier professionnel caporal 2023-2024",
+      "Réussite Concours Sapeur-pompier caporal 2023-2024",
       "Préparation physique du jeune sportif (Sébastien Ratel)",
       "Anatomie de la course à pied (Puleo & Milroy)"
     ]
@@ -52,7 +52,7 @@
       "conseil": "Maintien opérationnel polyvalent : combinez endurance cardio-respiratoire, préhension/tirage et gainage anti-lombalgie autour de vos gardes."
     },
     "spp": {
-      "label": "Candidat / Sapeur-Pompier Professionnel (SPP)",
+      "label": "Sapeur-Pompier (SPP)",
       "conseil": "Préparation ciblée 15 semaines (Arrêté 30/11/2020) : natation 50 m (< 50 s H / 60 s F), Parcours de Robustesse ARI 22 kg (4 min H / 5 min 30 F) et Luc Léger (note ≥ 5/20 obligatoire, visez 14+/20)."
     }
   },

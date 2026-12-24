@@ -21,7 +21,7 @@ Application Web Progressive (**PWA**) 100 % hors ligne, mobile-first et sans bac
 ## 📚 Sources scientifiques & techniques intégrées
 
 Les fichiers structurés dans `data/` synthétisent les protocoles issus de :
-- *Réussite Concours Sapeur-pompier professionnel caporal 2023-2024* (Arrêté du 30 novembre 2020 — Barème officiel Luc Léger, Parcours de Robustesse 6 étapes, Natation 50 m).
+- *Réussite Concours Sapeur-pompier caporal 2023-2024* (Arrêté du 30 novembre 2020 — Barème officiel Luc Léger, Parcours de Robustesse 6 étapes, Natation 50 m).
 - *La Nouvelle Bible de la Préparation Physique* (Didier Reiss & Dr Pascal Prévost — Intermittent 15/15 & 30/30, ratios 2:1 / 3:1, HIIT/Tabata/Gibala, Big 3 de McGill, tests Sorensen & Shirado, règle des +11 %, PTMPR).
 - *100+ AMRAP Workouts* (Aaron Huisman), *Bodyweight WOD Bible*, *Cross Training WOD Bible 2.0* & *Rowing WOD Bible* (P. Selter — formats WOD, scaling systématique, équivalences cardio).
 - *Anatomie de la course à pied* (Joe Puleo & Patrick Milroy — gammes ABC Gérard Mach, prévention Achille/ischios).
