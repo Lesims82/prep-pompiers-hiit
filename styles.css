@@ -290,6 +290,12 @@ button, input, select {
 [data-theme="light"] .badge-amber { color: #b45309; }
 [data-theme="light"] .badge-emerald { color: #047857; }
 [data-theme="light"] .badge-cyan { color: #0e7490; }
+[data-theme="light"] .direction-badge { color: #b91c1c; }
+[data-theme="light"] .btn-danger { color: #b91c1c; }
+[data-theme="light"] .rpe-desc { color: #b45309; }
+[data-theme="light"] .form-section-title { color: #b45309; }
+[data-theme="light"] .next-up-banner { color: #0e7490; }
+[data-theme="light"] .parc-net-line { color: #0e7490; }
 
 /* --- KPI Grid --- */
 .kpi-grid {

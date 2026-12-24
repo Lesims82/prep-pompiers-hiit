@@ -135,7 +135,7 @@
   function createDefaultProfile() {
     return {
       id: uid('prof'),
-      name: 'Candidat SPP',
+      name: 'Prépa',
       age: 25,
       sex: 'H',
       level: 'intermediaire',
@@ -169,6 +169,22 @@
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
           state = parsed;
+          let migrated = false;
+          if (!state.version || state.version === '1.0.0') {
+            state.profiles.forEach((p) => {
+              if (p.name === 'Candidat SPP') {
+                p.name = 'Prépa';
+                migrated = true;
+              }
+            });
+            if (!state.themeUserChosen) {
+              state.theme = 'light';
+              migrated = true;
+            }
+            state.version = '1.1.0';
+            migrated = true;
+          }
+          if (migrated) saveState();
           return;
         }
       }
@@ -177,8 +193,9 @@
     }
     const def = createDefaultProfile();
     state = {
-      version: '1.0.0',
-      theme: 'dark',
+      version: '1.1.0',
+      theme: 'light',
+      themeUserChosen: false,
       muted: false,
       voiceEnabled: true,
       activeProfileId: def.id,
@@ -291,8 +308,8 @@
   }
 
   function applySettingsUI() {
-    document.documentElement.setAttribute('data-theme', state.theme || 'dark');
-    $('btnThemeToggle').textContent = state.theme === 'light' ? '☀️' : '🌙';
+    document.documentElement.setAttribute('data-theme', state.theme || 'light');
+    $('btnThemeToggle').textContent = (state.theme || 'light') === 'light' ? '☀️' : '🌙';
     window.AudioEngine.setMuted(state.muted);
     window.AudioEngine.setVoiceEnabled(state.voiceEnabled);
     $('btnAudioToggle').textContent = state.muted ? '🔇' : '🔊';
@@ -477,6 +494,11 @@
     const gradId = `grad_${containerId}`;
     const targetY = options.target != null ? mapY(options.target) : null;
     const fmt = options.format || ((v) => String(Math.round(v * 10) / 10));
+    const isLight = (state.theme || 'light') === 'light';
+    const axisStroke = isLight ? '#cbd5e1' : '#334155';
+    const labelFill = isLight ? '#475569' : '#94a3b8';
+    const targetColor = isLight ? '#b45309' : '#fbbf24';
+    const dotStroke = isLight ? '#ffffff' : '#0b0f17';
 
     el.innerHTML = `
       <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(options.label || 'Graphique progression')}">
@@ -486,23 +508,23 @@
             <stop offset="100%" stop-color="${color}" stop-opacity="0.02"/>
           </linearGradient>
         </defs>
-        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#334155" stroke-width="1"/>
-        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="#334155" stroke-width="1"/>
-        <text x="${padL - 6}" y="${padT + 4}" text-anchor="end" font-size="10" fill="#94a3b8">${esc(fmt(maxY))}</text>
-        <text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" font-size="10" fill="#94a3b8">${esc(fmt(minY))}</text>
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="${axisStroke}" stroke-width="1"/>
+        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="${axisStroke}" stroke-width="1"/>
+        <text x="${padL - 6}" y="${padT + 4}" text-anchor="end" font-size="10" fill="${labelFill}">${esc(fmt(maxY))}</text>
+        <text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" font-size="10" fill="${labelFill}">${esc(fmt(minY))}</text>
         ${targetY != null ? `
-          <line x1="${padL}" y1="${targetY.toFixed(1)}" x2="${w - padR}" y2="${targetY.toFixed(1)}" stroke="#fbbf24" stroke-width="1.3" stroke-dasharray="4 4"/>
-          <text x="${w - padR}" y="${Math.max(11, targetY - 4).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#fbbf24">Cible ${esc(fmt(options.target))}</text>
+          <line x1="${padL}" y1="${targetY.toFixed(1)}" x2="${w - padR}" y2="${targetY.toFixed(1)}" stroke="${targetColor}" stroke-width="1.3" stroke-dasharray="4 4"/>
+          <text x="${w - padR}" y="${Math.max(11, targetY - 4).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${targetColor}">Cible ${esc(fmt(options.target))}</text>
         ` : ''}
         ${coords.length > 1 ? `<path d="${areaPath}" fill="url(#${gradId})"/>` : ''}
         ${coords.length > 1 ? `<path d="${linePath}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
         ${coords.map((c) => `
-          <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.3" fill="${color}" stroke="#0b0f17" stroke-width="1.5">
+          <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.3" fill="${color}" stroke="${dotStroke}" stroke-width="1.5">
             <title>${esc(c.raw.label)} : ${esc(fmt(c.raw.y))}</title>
           </circle>
         `).join('')}
         ${coords.filter((_, i) => i === 0 || i === coords.length - 1 || coords.length <= 5).map((c) => `
-          <text x="${c.x.toFixed(1)}" y="${h - 7}" text-anchor="middle" font-size="9.5" fill="#94a3b8">${esc(c.raw.label)}</text>
+          <text x="${c.x.toFixed(1)}" y="${h - 7}" text-anchor="middle" font-size="9.5" fill="${labelFill}">${esc(c.raw.label)}</text>
         `).join('')}
       </svg>
     `;
@@ -1990,9 +2012,11 @@
     });
 
     $('btnThemeToggle').addEventListener('click', () => {
-      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      state.theme = (state.theme || 'light') === 'dark' ? 'light' : 'dark';
+      state.themeUserChosen = true;
       saveState();
       applySettingsUI();
+      renderAllCharts(getActiveProfile());
     });
 
     $('historyFilter').addEventListener('change', () => renderHistoryList(getActiveProfile()));
