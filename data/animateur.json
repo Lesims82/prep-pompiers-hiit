@@ -1,0 +1,33 @@
+{
+  "regle": { "metresAjoutes": 17, "tourSec": 15, "plotMaxMetres": 28 },
+  "groupes": [
+    { "id": "vert", "label": "Vert", "min": 0 },
+    { "id": "bleu", "label": "Bleu", "min": 5 },
+    { "id": "rouge", "label": "Rouge", "min": 8 }
+  ],
+  "circuits": {
+    "A": { "nom": "Circuit A, force", "ateliers": ["Pompes", "Chaise contre le mur", "Tirage élastique ou tractions", "Fentes", "Dips sur banc", "Gainage"] },
+    "B": { "nom": "Circuit B, gainage et appuis", "ateliers": ["Gainage avant", "Montées de mollets", "Gainage côté", "Appuis rapides sur lattes", "Pont fessier", "Équilibre sur un pied"] },
+    "C": { "nom": "Circuit C, intervention", "ateliers": ["Porter deux charges en marchant", "Montées sur un step", "Tirer un tuyau ou une charge", "Marche accroupie", "Soulever un sac au sol", "Pompes"] }
+  },
+  "jeux": {
+    "passe": { "nom": "Passe à dix", "consigne": "Deux terrains, 3 contre 3. Dix passes de suite valent un point. On ne court pas avec le ballon." },
+    "ultimate": { "nom": "Ultimate « Opération secours »", "consigne": "Deux terrains, 3 contre 3. 3 secondes pour passer. Point marqué en attrapant le ballon dans la zone adverse." },
+    "morpion": { "nom": "Morpion-relais", "consigne": "Quatre équipes de 3, deux grilles. Chacun son tour, on pose une chasuble. Trois alignées gagnent." },
+    "relais": { "nom": "Relais du feu", "consigne": "Trois équipes de 4. Navettes pour rapporter le matériel, une charge légère à la fois, demi-tours propres." }
+  },
+  "seances": [
+    { "semaine": 1, "nom": "Reprise", "course": { "type": "continu", "series": 3, "min": 4, "repos": 1, "plotLibre": true }, "circuit": "A", "tours": 2, "jeu": "passe" },
+    { "semaine": 2, "nom": "Test Luc Léger", "test": "s2", "circuit": "B" },
+    { "semaine": 3, "nom": "15 s / 15 s", "course": { "type": "15/15", "series": 2, "min": 5, "repos": 2, "vert": { "series": 2, "min": 4 }, "installation": 2 }, "circuit": "B", "tours": 2, "jeu": "morpion" },
+    { "semaine": 4, "nom": "30 s / 30 s", "course": { "type": "30/30", "series": 2, "min": 5, "repos": 2, "vert": { "series": 2, "min": 4 }, "installation": 2 }, "circuit": "C", "tours": 2, "jeu": "ultimate" },
+    { "semaine": 5, "nom": "Blocs de 2 min", "course": { "type": "continu", "series": 4, "min": 2, "repos": 2, "ajustement": -2, "vert": { "series": 3, "min": 2 } }, "circuit": "A", "tours": 2, "jeu": "passe" },
+    { "semaine": 6, "nom": "Blocs de 3 min", "longue": true, "course": { "type": "continu", "series": 4, "min": 3, "repos": 2, "ajustement": -2, "vert": { "series": 4, "min": 2 } }, "circuit": "B", "tours": 2, "jeu": "relais" },
+    { "semaine": 7, "nom": "30 s / 30 s", "course": { "type": "30/30", "series": 2, "min": 6, "repos": 2, "ajustement": 1, "vert": { "series": 2, "min": 5 } }, "circuit": "C", "tours": 2, "jeu": "ultimate" },
+    { "semaine": 8, "nom": "Semaine légère", "course": { "type": "facile", "series": 1, "min": 8, "repos": 0, "vert": { "series": 1, "min": 6 } }, "circuit": "A", "tours": 1, "jeu": "morpion" },
+    { "semaine": 9, "nom": "Blocs de 3 min", "longue": true, "course": { "type": "continu", "series": 4, "min": 3, "repos": 2, "ajustement": -2, "vert": { "series": 3, "min": 3 } }, "circuit": "B", "tours": 2, "jeu": "relais" },
+    { "semaine": 10, "nom": "Blocs de 3 min", "longue": true, "course": { "type": "continu", "series": 4, "min": 3, "repos": 2, "ajustement": -1, "vert": { "series": 3, "min": 3 } }, "circuit": "C", "tours": 2, "jeu": "morpion" },
+    { "semaine": 11, "nom": "Affûtage", "course": { "type": "15/15", "series": 1, "min": 5, "repos": 2, "ajustement": 2, "vert": { "series": 1, "min": 3 }, "bandeSonMin": 7 }, "circuit": "A", "tours": 1, "jeu": "passe" },
+    { "semaine": 12, "nom": "Test Luc Léger", "test": "s12", "circuit": "B" }
+  ]
+}

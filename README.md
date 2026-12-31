@@ -14,6 +14,7 @@ Application Web Progressive (**PWA**) 100 % hors ligne, mobile-first et sans bac
   - **Parcours d'habileté / Parcours de Robustesse SPP** : chronomètre grand format avec bouton **Tours / Checkpoints (laps)**, ateliers personnalisables, pénalités rapides (`+5 s`, `+10 s`, `+15 s`), alerte temps limite (4 min H / 5 min 30 F), score officiel /20 et comparaison au PR.
   - **Natation 50 m nage libre** : chronomètre et saisie manuelle avec validation immédiate contre le seuil éliminatoire SPP (`≤ 50 s H` / `≤ 60 s F`).
 - **Générateur & Timer HIIT multi-niveaux** : filtres par niveau, durée (10–45 min), matériel, objectif et option **Sans sauts / Faible impact**. Alternance musculaire intelligente, vrais modes **AMRAP** (`+1 Tour`), **EMOM** (`Reps terminées → repos restant`), **Tabata / Circuits**, variantes **Plus facile / Standard / Plus difficile** modifiables à la volée, et créateur personnalisé respectant l'ordre de sélection.
+- **Mode Animateur** : séances de groupe guidées sur 12 semaines (`data/animateur.json`) avec sifflet toutes les 15 s, plot de chacun (`palier + 17 m`), test Luc Léger collectif par vagues et suivi des progrès. Données gardées sur l'appareil.
 - **Tableau de bord & Planification** : zones FC **Gellish**, périodisation automatique selon `J-XX` (*Fondation → Développement → Spécifique → Affûtage*), adaptation automatique **JSP / < 18 ans**, validation **RPE (1 à 10)**, **4 graphiques SVG natifs** (100 % hors ligne) et raccourcis d'échauffement terrain.
 
 ---

@@ -977,6 +977,20 @@
           </div>
         </div>
       </section>
+      <!-- ======================== VUE : MODE ANIMATEUR ======================== -->
+      <section class="view" id="view-animateur" data-view="animateur">
+        <div id="animHome">
+          <div class="hero-card"><h2 class="hero-title">Mode Animateur</h2><p class="hero-desc">Guide ta séance de groupe et fais progresser chacun à son palier.</p></div>
+          <div class="anim-tabs" role="group" aria-label="Rubriques du mode Animateur">
+            <button type="button" class="active" data-anim-tab="seances">Séances</button>
+            <button type="button" data-anim-tab="groupe">Groupe</button>
+            <button type="button" data-anim-tab="test">Test</button>
+            <button type="button" data-anim-tab="progres">Progrès</button>
+          </div>
+          <div id="animBody"></div>
+        </div>
+        <div id="animLive" hidden></div>
+      </section>
     </main>
 
     <!-- Modale RPE pour validation de séance -->
@@ -993,6 +1007,17 @@
         <div class="touch-actions-row">
           <button id="btnRpeConfirm" class="btn btn-success btn-lg" type="button">✓ Enregistrer</button>
           <button id="btnRpeCancel" class="btn btn-ghost btn-lg" type="button">Annuler</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Question oui / non du mode Animateur -->
+    <div class="modal-backdrop" id="animModal" hidden>
+      <div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="animQuestion">
+        <h3 id="animQuestion"></h3>
+        <div class="touch-actions-row">
+          <button id="animOui" class="btn btn-primary btn-lg" type="button">Oui</button>
+          <button id="animNon" class="btn btn-ghost btn-lg" type="button">Non</button>
         </div>
       </div>
     </div>
@@ -1014,6 +1039,9 @@
       <button class="nav-item" data-nav="hiit" type="button">
         <span class="nav-icon">⚡</span><span>HIIT</span>
       </button>
+      <button class="nav-item" data-nav="animateur" type="button">
+        <span class="nav-icon">📣</span><span>Animer</span>
+      </button>
       <button class="nav-item" data-nav="guides" type="button">
         <span class="nav-icon">🩺</span><span>Guides</span>
       </button>
@@ -1025,5 +1053,6 @@
 
   <script src="./audio.js"></script>
   <script src="./app.js"></script>
+  <script src="./animateur.js"></script>
 </body>
 </html>

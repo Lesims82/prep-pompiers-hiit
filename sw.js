@@ -3,14 +3,16 @@
  * Compatible GitHub Pages (chemins relatifs).
  */
 
-const CACHE_NAME = 'prep-pompiers-hiit-v1.2.1';
+const CACHE_NAME = 'prep-pompiers-hiit-v1.3.0';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './audio.js',
   './app.js',
+  './animateur.js',
   './manifest.json',
+  './data/animateur.json',
   './data/epreuves.json',
   './data/hiit.json',
   './data/programmes.json',
