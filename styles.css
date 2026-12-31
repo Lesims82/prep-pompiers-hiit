@@ -1553,39 +1553,3 @@ button, input, select {
   color: var(--red-strong);
   background: rgba(230, 57, 70, 0.12);
 }
-
-/* --- Mode Animateur --- */
-#animHome, #animLive, #animBody { display: flex; flex-direction: column; gap: 12px; }
-.anim-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.anim-tabs button { min-height: 44px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); font-size: 0.84rem; font-weight: 700; cursor: pointer; }
-.anim-tabs button.active { background: var(--red); border-color: var(--red); color: #fff; }
-.anim-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.anim-seance { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px; }
-.anim-seance .btn { flex-shrink: 0; }
-.anim-titre { margin: 10px 0 0; font-size: 1.45rem; line-height: 1.2; }
-.anim-clock { font-family: var(--font-mono); font-size: clamp(3.4rem, 19vw, 7rem); font-weight: 800; line-height: 1.1; text-align: center; font-variant-numeric: tabular-nums; }
-.anim-vague { min-height: 1.6em; text-align: center; font-size: 1.15rem; font-weight: 800; }
-.anim-stage.is-effort { border: 2px solid var(--red); }
-.anim-consigne { font-size: 1.08rem; }
-.anim-liste { margin: 0 0 10px; padding-left: 24px; font-weight: 600; }
-.anim-plots { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
-.anim-plot { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 7px 10px; background: var(--bg-input); border: 1px solid var(--border); border-left-width: 5px; border-radius: 9px; }
-.anim-plot span { min-width: 0; overflow-wrap: anywhere; }
-.anim-plot strong { white-space: nowrap; }
-.anim-plot small, .anim-tuile small { display: block; font-size: 0.74rem; font-weight: 600; color: var(--text-muted); }
-.g-vert { border-left: 5px solid var(--emerald); }
-.g-bleu { border-left: 5px solid var(--cyan); }
-.g-rouge { border-left: 5px solid var(--red); }
-.anim-ajout { display: flex; align-items: flex-end; gap: 8px; }
-.anim-ajout .field { flex: 1; min-width: 0; }
-.anim-pers { padding: 12px 14px; }
-.anim-champs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; font-size: 0.86rem; }
-.anim-champs input[type="number"], .anim-champs select { width: 68px; min-height: 40px; padding: 6px; font-size: 1rem; background: var(--bg-input); border: 1px solid var(--border); border-radius: 9px; }
-.anim-champs .btn { margin-left: auto; }
-.anim-coche { display: flex; align-items: center; gap: 6px; min-height: 40px; }
-.anim-coche input { width: 20px; height: 20px; }
-.anim-tuiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.anim-tuile { min-height: 72px; padding: 8px; border: 2px solid var(--emerald); border-radius: 12px; background: var(--bg-input); font-size: 1.1rem; font-weight: 800; overflow-wrap: anywhere; cursor: pointer; }
-.anim-tuile.stop { border-color: var(--border); opacity: 0.75; }
-.anim-clock.is-palier { font-size: clamp(2.6rem, 14vw, 5rem); white-space: nowrap; }
-.anim-cmd { display: grid; grid-template-columns: 64px 1fr 96px; gap: 8px; margin-top: 12px; }

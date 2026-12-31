@@ -12,6 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./animateur.css" />
 </head>
 <body>
   <div class="app-shell">
@@ -980,16 +981,27 @@
       <!-- ======================== VUE : MODE ANIMATEUR ======================== -->
       <section class="view" id="view-animateur" data-view="animateur">
         <div id="animHome">
-          <div class="hero-card"><h2 class="hero-title">Mode Animateur</h2><p class="hero-desc">Guide ta séance de groupe et fais progresser chacun à son palier.</p></div>
           <div class="anim-tabs" role="group" aria-label="Rubriques du mode Animateur">
-            <button type="button" class="active" data-anim-tab="seances">Séances</button>
-            <button type="button" data-anim-tab="groupe">Groupe</button>
+            <button type="button" class="active" data-anim-tab="missions">Missions</button>
+            <button type="button" data-anim-tab="equipe">Équipe</button>
             <button type="button" data-anim-tab="test">Test</button>
             <button type="button" data-anim-tab="progres">Progrès</button>
           </div>
           <div id="animBody"></div>
         </div>
         <div id="animLive" hidden></div>
+        <div class="anim-voile" id="animFiche" hidden>
+          <div class="anim-fiche" role="dialog" aria-modal="true" aria-label="Détails">
+            <button type="button" class="anim-fermer" id="animFermer" data-act="fermerFiche" aria-label="Fermer">×</button>
+            <div id="animFicheCorps"></div>
+          </div>
+        </div>
+        <div class="anim-voile" id="animModal" hidden>
+          <div class="anim-fiche" role="alertdialog" aria-modal="true" aria-labelledby="animQuestion">
+            <h2 id="animQuestion"></h2>
+            <div class="anim-ligne"><button id="animOui" class="anim-btn" type="button">Oui</button><button id="animNon" class="anim-btn clair" type="button">Non</button></div>
+          </div>
+        </div>
       </section>
     </main>
 
@@ -1007,17 +1019,6 @@
         <div class="touch-actions-row">
           <button id="btnRpeConfirm" class="btn btn-success btn-lg" type="button">✓ Enregistrer</button>
           <button id="btnRpeCancel" class="btn btn-ghost btn-lg" type="button">Annuler</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Question oui / non du mode Animateur -->
-    <div class="modal-backdrop" id="animModal" hidden>
-      <div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="animQuestion">
-        <h3 id="animQuestion"></h3>
-        <div class="touch-actions-row">
-          <button id="animOui" class="btn btn-primary btn-lg" type="button">Oui</button>
-          <button id="animNon" class="btn btn-ghost btn-lg" type="button">Non</button>
         </div>
       </div>
     </div>
@@ -1053,6 +1054,7 @@
 
   <script src="./audio.js"></script>
   <script src="./app.js"></script>
+  <script src="./animateur-dessins.js"></script>
   <script src="./animateur.js"></script>
 </body>
 </html>
